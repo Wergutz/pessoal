@@ -326,6 +326,62 @@ function artilharia(array $db): array
     return $lista;
 }
 
+/** Goleiro escolhido no jogo anterior do time (ou o jogador com posição "Goleiro"). */
+function goleiro_sugerido(array $db, ?string $tid, string $ateJogo): string
+{
+    if ($tid === null) return '';
+    $sug = '';
+    foreach ($db['jogos'] as $j) {
+        if ($j['id'] === $ateJogo) break;
+        foreach (['casa', 'fora'] as $lado) {
+            if ($j[$lado] === $tid && !empty($j['goleiros'][$lado])) $sug = $j['goleiros'][$lado];
+        }
+    }
+    if ($sug !== '') return $sug;
+    foreach ($db['times'][$tid]['jogadores'] as $p) {
+        if (mb_strtolower($p['posicao'] ?? '') === 'goleiro') return $p['id'];
+    }
+    return '';
+}
+
+/**
+ * Goleiro menos vazado. Concorrem só os goleiros que jogaram a Semifinal ou a Final;
+ * vence quem sofreu menos gols no campeonato todo (pênaltis de desempate não contam).
+ * Empate: mais jogos, depois nome.
+ */
+function goleiros(array $db): array
+{
+    $info = [];
+    foreach ($db['times'] as $tid => $t) {
+        foreach ($t['jogadores'] as $p) $info[$p['id']] = $p + ['time' => $tid];
+    }
+    $g = [];
+    foreach ($db['jogos'] as $j) {
+        if (!$j['encerrado'] || $j['casa'] === null || $j['fora'] === null) continue;
+        foreach (['casa' => 'gf', 'fora' => 'gc'] as $lado => $contra) {
+            $pid = $j['goleiros'][$lado] ?? '';
+            if ($pid === '' || !isset($info[$pid])) continue;
+            $g[$pid] ??= ['id' => $pid, 'nome' => $info[$pid]['nome'], 'numero' => $info[$pid]['numero'] ?? '', 'time' => $info[$pid]['time'], 'J' => 0, 'GS' => 0, 'mata' => false];
+            $g[$pid]['J']++;
+            $g[$pid]['GS'] += (int)$j[$contra];
+            if ($j['fase'] !== 'grupo') $g[$pid]['mata'] = true;
+        }
+    }
+    $lista = array_values($g);
+    usort($lista, fn($a, $b) => [$b['mata'], $a['GS'], $b['J'], $a['nome']] <=> [$a['mata'], $b['GS'], $a['J'], $b['nome']]);
+    return $lista;
+}
+
+/** Vencedor do troféu de goleiro (só depois da Final encerrada). */
+function goleiro_campeao(array $db): ?array
+{
+    if (campeao($db) === null) return null;
+    foreach (goleiros($db) as $g) {
+        if ($g['mata']) return $g;
+    }
+    return null;
+}
+
 function campeao(array $db): ?string
 {
     foreach ($db['jogos'] as $j) {
@@ -380,6 +436,9 @@ function migrar_tabela(): void
                 $n['gc'] = $inv ? $o['gf'] : $o['gc'];
                 $n['gf'] = $inv ? $o['gc'] : $o['gf'];
                 if ($inv) { $n['pc'] = $o['pf'] ?? null; $n['pf'] = $o['pc'] ?? null; }
+                if (isset($o['goleiros'])) {
+                    $n['goleiros'] = $inv ? array_filter(['casa' => $o['goleiros']['fora'] ?? null, 'fora' => $o['goleiros']['casa'] ?? null]) : $o['goleiros'];
+                }
                 if (isset($o['faltas'])) {
                     $n['faltas'] = $inv ? ['casa' => $o['faltas']['fora'] ?? [], 'fora' => $o['faltas']['casa'] ?? []] : $o['faltas'];
                 }

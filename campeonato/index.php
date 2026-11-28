@@ -13,6 +13,9 @@ foreach ($db['jogos'] as $j) {
     if (!$j['encerrado'] && $j['fase'] === 'grupo') $proximos[] = $j;
 }
 $camp = campeao($db);
+$gols = goleiros($db);
+$gCamp = goleiro_campeao($db);
+$temMata = (bool)array_filter($gols, fn($g) => $g['mata']);
 
 topo('Classificação', 'index');
 ?>
@@ -21,6 +24,12 @@ topo('Classificação', 'index');
   <section class="campeao" style="--c1:<?= e($db['times'][$camp]['cor1']) ?>;--c2:<?= e($db['times'][$camp]['cor2']) ?>">
     <?= escudo($db, $camp, 'lg') ?>
     <div><small>🏆 CAMPEÃO</small><h1><?= e($db['times'][$camp]['nome']) ?></h1></div>
+  </section>
+<?php endif; ?>
+<?php if ($gCamp): ?>
+  <section class="premio">
+    <?= escudo($db, $gCamp['time'], 'md') ?>
+    <div><small>🧤 GOLEIRO MENOS VAZADO</small><strong><?= nome_jogador($gCamp) ?></strong> <span class="muted">· <?= e($db['times'][$gCamp['time']]['nome']) ?> · <?= $gCamp['GS'] ?> gol<?= $gCamp['GS'] == 1 ? '' : 's' ?> sofrido<?= $gCamp['GS'] == 1 ? '' : 's' ?> em <?= $gCamp['J'] ?> jogo<?= $gCamp['J'] == 1 ? '' : 's' ?></span></div>
   </section>
 <?php endif; ?>
 
@@ -91,5 +100,31 @@ topo('Classificação', 'index');
     <?php endif; ?>
   </section>
 </div>
+
+<section class="card">
+  <h2>🧤 Goleiro menos vazado</h2>
+  <p class="muted pequeno">Troféu para o goleiro que sofrer menos gols no campeonato, entre os que jogarem a <strong>Semifinal</strong> ou a <strong>Final</strong>. Empate: quem jogou mais jogos.<?= !$gCamp ? ' Classificação parcial.' : '' ?></p>
+  <?php if (!$gols): ?>
+    <p class="muted">Nenhum goleiro registrado ainda.</p>
+  <?php else: ?>
+    <div class="tabela-wrap">
+    <table class="tabela compacta">
+      <thead><tr><th>#</th><th class="esq">Goleiro</th><th title="Jogos">J</th><th title="Gols sofridos">GS</th><th title="Média por jogo">Média</th><th class="esq">Situação</th></tr></thead>
+      <tbody>
+      <?php foreach ($gols as $i => $g): ?>
+        <tr class="<?= $gCamp && $gCamp['id'] === $g['id'] ? 'lider' : '' ?>">
+          <td><?= $i + 1 ?></td>
+          <td class="esq"><?= escudo($db, $g['time'], 'xs') ?> <?= nome_jogador($g) ?> <span class="muted">· <?= e($db['times'][$g['time']]['sigla']) ?></span></td>
+          <td><?= $g['J'] ?></td>
+          <td><strong><?= $g['GS'] ?></strong></td>
+          <td><?= number_format($g['GS'] / max(1, $g['J']), 2, ',', '') ?></td>
+          <td class="esq"><?php if ($g['mata']): ?><span class="tag tag-ok">Concorre</span><?php elseif ($temMata): ?><span class="tag">Fora (não jogou semi/final)</span><?php else: ?><span class="tag">Aguardando semi/final</span><?php endif; ?></td>
+        </tr>
+      <?php endforeach; ?>
+      </tbody>
+    </table>
+    </div>
+  <?php endif; ?>
+</section>
 
 <?php rodape(); ?>

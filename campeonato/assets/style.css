@@ -215,3 +215,7 @@ form label.ft-so { margin: 0; display: inline-flex; align-items: center; gap: 6p
 .nav-times .voltar:hover { background: var(--amarelo); color: #000; text-decoration: none; }
 @media (max-width: 600px) { .nav-times .chip-nome { display: none; } .nav-times .chip { padding: 5px 8px; } .nav-times .chip .escudo { width: 28px; height: 28px; } }
 .jogo-info .quadra { font-weight: 700; color: var(--txt); background: var(--linha); padding: 1px 8px; border-radius: 999px; }
+.premio { display: flex; align-items: center; gap: 14px; padding: 14px 18px; border-radius: var(--raio); margin-bottom: 18px; background: var(--card); border: 1px solid var(--amarelo); }
+.premio small { display: block; color: var(--amarelo); font-weight: 800; letter-spacing: .08em; }
+.premio strong { font-size: 1.15rem; }
+.tabela tr.lider td { background: rgba(245, 197, 24, .12); }

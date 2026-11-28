@@ -124,8 +124,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         $faltas[$lado][$tempo] = $caixas + $so;
                     }
                 }
+                // goleiro de cada time neste jogo
+                $goleiros = [];
+                foreach (['casa', 'fora'] as $lado) {
+                    $tid = $jogo[$lado];
+                    $gid = (string)($_POST['goleiro'][$lado] ?? '');
+                    if ($tid && $gid !== '' && in_array($gid, array_column($dbv['times'][$tid]['jogadores'], 'id'), true)) $goleiros[$lado] = $gid;
+                }
 
-                db_update(function (&$db) use ($id, $gc, $gf, $pc, $pf, $enc, $gols, $cartoes, $faltas) {
+                db_update(function (&$db) use ($id, $gc, $gf, $pc, $pf, $enc, $gols, $cartoes, $faltas, $goleiros) {
                     foreach ($db['jogos'] as &$j) {
                         if ($j['id'] !== $id) continue;
                         $j['data']  = preg_match('/^\d{4}-\d{2}-\d{2}$/', $_POST['data'] ?? '') ? $_POST['data'] : '';
@@ -138,9 +145,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         $j['gols'] = $gols;
                         $j['cartoes'] = $cartoes;
                         $j['faltas'] = $faltas;
+                        $j['goleiros'] = $goleiros;
                     }
                 });
-                flash('Jogo ' . $id . ' salvo.');
+                $falta = $enc && $jogo['casa'] && count($goleiros) < 2;
+                flash('Jogo ' . $id . ' salvo.' . ($falta ? ' Atenção: informe o goleiro dos dois times (conta para o troféu de goleiro menos vazado).' : ''), $falta ? 'erro' : 'ok');
                 $volta = 'painel.php?aba=jogos';
                 break;
 
@@ -405,6 +414,21 @@ elseif ($aba === 'jogo' && $coord):
             </div>
           <?php endforeach; ?>
         </div>
+
+        <h3>🧤 Goleiros</h3>
+        <div class="faltas-form">
+          <?php foreach (['casa', 'fora'] as $lado): $tid = $j[$lado]; $sel = $j['goleiros'][$lado] ?? goleiro_sugerido($db, $tid, $j['id']); ?>
+            <label><?= escudo($db, $tid, 'xs') ?> Goleiro — <?= e($db['times'][$tid]['nome']) ?>
+              <select name="goleiro[<?= $lado ?>]">
+                <option value="">— selecionar —</option>
+                <?php foreach ($db['times'][$tid]['jogadores'] as $p): ?>
+                  <option value="<?= e($p['id']) ?>" <?= $sel === $p['id'] ? 'selected' : '' ?>><?= ($p['numero'] ?? '') !== '' ? e($p['numero']) . ' · ' : '' ?><?= e($p['nome']) ?></option>
+                <?php endforeach; ?>
+              </select>
+            </label>
+          <?php endforeach; ?>
+        </div>
+        <p class="muted pequeno">Já vem marcado o goleiro do jogo anterior do time; confira antes de salvar. Conta para o troféu de goleiro menos vazado.</p>
 
         <h3>Gols e cartões</h3>
         <div class="grade-2">
