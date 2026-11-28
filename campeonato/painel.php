@@ -313,16 +313,7 @@ $abas = $coord
     : ['inicio' => 'Meus jogos', 'elenco' => 'Elenco e camisas', 'senha' => 'Minha senha'];
 
 topo('Painel', 'painel');
-$senhaPadrao = $coord ? password_verify(cfg()['senha_coordenacao'], $db['coord']['senha_hash'])
-                      : password_verify(cfg()['times'][$u]['senha'] ?? '', $db['times'][$u]['senha_hash']);
-$timesPadrao = $coord ? array_keys(array_filter($db['times'], fn($t, $tid) => password_verify(cfg()['times'][$tid]['senha'] ?? '', $t['senha_hash']), ARRAY_FILTER_USE_BOTH)) : [];
 ?>
-<?php if ($senhaPadrao): ?>
-  <div class="aviso aviso-erro">⚠️ <strong>Você está usando a senha inicial</strong>, que é pública (está no GitHub). Qualquer pessoa pode entrar e alterar os dados. <a href="painel.php?aba=senha">Troque agora →</a></div>
-<?php endif; ?>
-<?php if ($timesPadrao): ?>
-  <div class="aviso">🔑 Equipes ainda com a senha inicial: <?= e(nomes_times($db, $timesPadrao)) ?>. Elas só editam o próprio elenco, mas é bom trocar em <a href="painel.php?aba=equipes">Equipes</a>.</div>
-<?php endif; ?>
 <section class="painel-topo">
   <?php if ($coord): ?>
     <h1>🛡️ Coordenação</h1>
