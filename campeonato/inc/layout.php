@@ -88,7 +88,7 @@ function card_jogo(array $db, array $j, ?string $destaque = null): void
           <span class="tnome"><?= e(nome_time($db, $j['fora'], rotulo_vaga($j, 'fora'))) ?></span>
         </a>
       </div>
-      <?php if ($j['encerrado'] && $j['gols']): ?>
+      <?php if (($j['encerrado'] || !empty($j['andamento'])) && $j['gols']): ?>
         <div class="goleadores"><?= lista_gols($db, $j) ?></div>
       <?php endif; ?>
       <?php if ($j['casa'] && $j['fora'] && !empty($j['cartoes'])): ?>

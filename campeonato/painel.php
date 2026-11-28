@@ -130,6 +130,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $gc = $num('gc'); $gf = $num('gf'); $pc = $num('pc'); $pf = $num('pf');
                 // Placar preenchido = jogo encerrado (conta na tabela), a não ser que esteja marcado "em andamento".
                 $andamento = !empty($_POST['andamento']);
+                if ($andamento && $gc === null && $gf === null && $jogo['casa'] !== null) { $gc = 0; $gf = 0; } // jogo começou: 0 x 0
                 if (($gc === null) !== ($gf === null)) throw new RuntimeException('Preencha o placar dos dois times.');
                 if ($gc !== null && ($jogo['casa'] === null || $jogo['fora'] === null)) throw new RuntimeException('Os participantes deste jogo ainda não estão definidos.');
                 $enc = $gc !== null && !$andamento;
