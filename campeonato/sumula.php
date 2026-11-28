@@ -30,7 +30,7 @@ function bloco_time(array $db, array $j, string $lado): void
     $tid = $j[$lado];
     $t = $tid !== null ? $db['times'][$tid] : null;
     $jogadores = $t['jogadores'] ?? [];
-    usort($jogadores, fn($a, $b) => [(int)($a['numero'] ?: 999), $a['nome']] <=> [(int)($b['numero'] ?: 999), $b['nome']]);
+    usort($jogadores, fn($a, $b) => (int)($a['numero'] ?: 999) <=> (int)($b['numero'] ?: 999)); // estável: sem número mantém a ordem
     $vazias = max(LINHAS_MIN - count($jogadores), 3);
     ?>
     <div class="equipe">

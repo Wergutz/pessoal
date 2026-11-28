@@ -23,7 +23,7 @@ foreach ($db['jogos'] as $j) {
     foreach ($j['gols'] as $pid => $q) $gols[$pid] = ($gols[$pid] ?? 0) + (int)$q;
 }
 $jogadores = $t['jogadores'];
-usort($jogadores, fn($a, $b) => [(int)($a['numero'] ?: 999), $a['nome']] <=> [(int)($b['numero'] ?: 999), $b['nome']]);
+usort($jogadores, fn($a, $b) => (int)($a['numero'] ?: 999) <=> (int)($b['numero'] ?: 999)); // estável: sem número mantém a ordem
 
 topo($t['nome'], 'times');
 ?>
@@ -52,7 +52,7 @@ topo($t['nome'], 'times');
         <tbody>
         <?php foreach ($jogadores as $p): ?>
           <tr>
-            <td><span class="camisa" style="background:<?= e($t['cor1']) ?>;color:<?= e($t['cor2']) ?>"><?= e($p['numero'] ?? '') ?></span></td>
+            <td><?php if (($p['numero'] ?? '') !== ''): ?><span class="camisa" style="background:<?= e($t['cor1']) ?>;color:<?= e($t['cor2']) ?>"><?= e($p['numero']) ?></span><?php endif; ?></td>
             <td class="esq"><?= e($p['nome']) ?></td>
             <td class="esq muted"><?= e($p['posicao'] ?? '') ?></td>
             <td><?= $gols[$p['id']] ?? 0 ?></td>

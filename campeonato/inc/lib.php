@@ -312,7 +312,30 @@ function campeao(array $db): ?string
 function db(): array
 {
     static $db = null;
-    return $db ??= resolver_mata_mata(db_load());
+    if ($db === null) {
+        $db = db_load();
+        if (empty($db['elencos_importados']) && !empty(cfg()['elencos'])) {
+            importar_elencos();
+            $db = db_load();
+        }
+        $db = resolver_mata_mata($db);
+    }
+    return $db;
+}
+
+/** Importa (uma vez) os elencos do config.php para equipes ainda sem jogadores. */
+function importar_elencos(): void
+{
+    db_update(function (&$db) {
+        if (!empty($db['elencos_importados'])) return;
+        foreach (cfg()['elencos'] as $tid => $nomes) {
+            if (!isset($db['times'][$tid]) || $db['times'][$tid]['jogadores']) continue;
+            foreach ($nomes as $nome) {
+                $db['times'][$tid]['jogadores'][] = ['id' => 'p' . ($db['seq']++), 'nome' => $nome, 'numero' => '', 'posicao' => ''];
+            }
+        }
+        $db['elencos_importados'] = true;
+    });
 }
 
 // ------------------------------------------------------------
