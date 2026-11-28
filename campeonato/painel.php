@@ -62,6 +62,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     }
                     $vistos = [];
                     foreach ($lista as $p) {
+                        if ($p['numero'] !== '' && !preg_match('/^\d{1,3}$/', $p['numero'])) throw new RuntimeException('Camisa inválida para ' . $p['nome'] . ': use somente números.');
                         if ($p['numero'] === '') continue;
                         if (isset($vistos[$p['numero']])) throw new RuntimeException('Camisa ' . $p['numero'] . ' repetida: ' . $vistos[$p['numero']] . ' e ' . $p['nome'] . '.');
                         $vistos[$p['numero']] = $p['nome'];
@@ -205,7 +206,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 $db = db();
 $abas = $coord
     ? ['jogos' => 'Jogos e resultados', 'equipes' => 'Equipes', 'config' => 'Configurações', 'senha' => 'Minha senha']
-    : ['inicio' => 'Meus jogos', 'elenco' => 'Elenco', 'senha' => 'Minha senha'];
+    : ['inicio' => 'Meus jogos', 'elenco' => 'Elenco e camisas', 'senha' => 'Minha senha'];
 
 topo('Painel', 'painel');
 ?>
@@ -253,19 +254,20 @@ elseif ($aba === 'elenco'):
 ?>
   <section class="card">
     <h2>Elenco — <?= e($t['nome']) ?> <span class="muted">(<?= count($t['jogadores']) ?> jogadores)</span></h2>
-    <?php if ($bloq): ?><div class="aviso aviso-erro">A edição de elencos está bloqueada pela coordenação.</div><?php endif; ?>
+    <?php if ($bloq): ?><div class="aviso aviso-erro">A edição de elencos está bloqueada pela coordenação.</div>
+    <?php else: ?><p class="muted pequeno">Para mudar o número da camisa, altere a coluna <strong>Camisa</strong> e clique em <strong>Salvar</strong>. O número aparece no site e na súmula do mesário. Não pode repetir número no mesmo time.</p><?php endif; ?>
     <form method="post">
       <?= csrf_campo() ?><input type="hidden" name="acao" value="elenco"><input type="hidden" name="time" value="<?= e($tid) ?>"><input type="hidden" name="volta" value="<?= e($voltaEl) ?>">
       <?php if ($t['jogadores']): ?>
       <div class="tabela-wrap">
       <table class="tabela form-tabela">
-        <thead><tr><th>Nº</th><th class="esq">Nome</th><th class="esq">Posição</th><th>Remover</th></tr></thead>
+        <thead><tr><th>Camisa</th><th class="esq">Nome</th><th class="esq col-pos">Posição</th><th>Remover</th></tr></thead>
         <tbody>
         <?php foreach ($t['jogadores'] as $p): $pid = e($p['id']); ?>
           <tr>
-            <td><input class="in-num" name="jog[<?= $pid ?>][numero]" value="<?= e($p['numero']) ?>" maxlength="3" <?= $bloq ? 'disabled' : '' ?>></td>
+            <td><input class="in-num in-camisa" name="jog[<?= $pid ?>][numero]" value="<?= e($p['numero']) ?>" maxlength="3" inputmode="numeric" pattern="[0-9]{0,3}" title="Somente números" <?= $bloq ? 'disabled' : '' ?>></td>
             <td><input name="jog[<?= $pid ?>][nome]" value="<?= e($p['nome']) ?>" maxlength="60" <?= $bloq ? 'disabled' : '' ?>></td>
-            <td><input name="jog[<?= $pid ?>][posicao]" value="<?= e($p['posicao']) ?>" maxlength="20" list="posicoes" <?= $bloq ? 'disabled' : '' ?>></td>
+            <td class="col-pos"><input name="jog[<?= $pid ?>][posicao]" value="<?= e($p['posicao']) ?>" maxlength="20" list="posicoes" <?= $bloq ? 'disabled' : '' ?>></td>
             <td><input type="checkbox" name="jog[<?= $pid ?>][remover]" value="1" <?= $bloq ? 'disabled' : '' ?>></td>
           </tr>
         <?php endforeach; ?>
@@ -277,7 +279,7 @@ elseif ($aba === 'elenco'):
         <label>Adicionar jogadores (um por linha — <code>número - nome - posição</code>, ou só o nome)
           <textarea name="novos" rows="6" placeholder="10 - João Silva - Meia&#10;1 - Carlos - Goleiro&#10;Pedro Souza"></textarea>
         </label>
-        <button class="btn">Salvar elenco</button>
+        <button class="btn">Salvar elenco e camisas</button>
       <?php endif; ?>
       <datalist id="posicoes"><option>Goleiro</option><option>Zagueiro</option><option>Lateral</option><option>Volante</option><option>Meia</option><option>Atacante</option></datalist>
     </form>
@@ -292,6 +294,8 @@ elseif ($aba === 'inicio' && !$coord):
     $cl = classificacao($db);
     foreach ($cl as $i => $l) if ($l['id'] === $u) { $pos = $i + 1; $linha = $l; }
 ?>
+  <?php $semNum = count(array_filter($db['times'][$u]['jogadores'], fn($p) => ($p['numero'] ?? '') === '')); ?>
+  <div class="aviso">👕 Confira os números das camisas do seu elenco<?= $semNum ? " — <strong>$semNum jogador(es) sem número</strong>" : '' ?>. <a href="painel.php?aba=elenco">Editar elenco e camisas →</a></div>
   <div class="stats">
     <div><strong><?= $pos ?>º</strong><span>Posição</span></div>
     <div><strong><?= $linha['P'] ?></strong><span>Pontos</span></div>

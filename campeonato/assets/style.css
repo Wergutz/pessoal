@@ -207,3 +207,6 @@ form label.ft-so { margin: 0; display: inline-flex; align-items: center; gap: 6p
 .ft-so input { width: 64px; margin: 0; text-align: center; padding: 6px; }
 .faltas-linha .so { color: #fb923c; font-weight: 600; white-space: nowrap; }
 .num-camisa { display: inline-block; min-width: 1.6em; padding: 0 3px; border-radius: 4px; background: var(--linha); color: var(--txt); font-weight: 700; font-size: .9em; text-align: center; }
+.in-camisa { font-weight: 800; font-size: 1.05rem; border-color: var(--amarelo) !important; }
+.aviso a { color: inherit; text-decoration: underline; font-weight: 700; }
+@media (max-width: 600px) { .form-tabela .col-pos { display: none; } .form-tabela th:last-child { font-size: 0; } .form-tabela th:last-child::after { content: '✕'; font-size: .8rem; } }
