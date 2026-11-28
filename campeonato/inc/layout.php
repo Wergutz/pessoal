@@ -16,7 +16,7 @@ function topo(string $titulo, string $ativo = ''): void
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title><?= e($titulo) ?> · <?= e($db['nome']) ?></title>
-<link rel="stylesheet" href="assets/style.css?v=5">
+<link rel="stylesheet" href="assets/style.css?v=6">
 </head>
 <body>
 <header class="topo">
@@ -90,6 +90,12 @@ function card_jogo(array $db, array $j, ?string $destaque = null): void
       <?php if ($j['encerrado'] && $j['gols']): ?>
         <div class="goleadores"><?= lista_gols($db, $j) ?></div>
       <?php endif; ?>
+      <?php if ($j['casa'] && $j['fora'] && !empty($j['cartoes'])): ?>
+        <div class="cartoes"><?= lista_cartoes($db, $j) ?></div>
+      <?php endif; ?>
+      <?php if ($j['casa'] && $j['fora'] && ($ft = texto_faltas($j))): ?>
+        <div class="faltas-linha"><?= $ft ?></div>
+      <?php endif; ?>
       <?php if ($j['obs']): ?><div class="obs"><?= e($j['obs']) ?></div><?php endif; ?>
     </div>
     <?php
@@ -111,4 +117,36 @@ function lista_gols(array $db, array $j): string
     $f = $porTime[$j['fora']] ?? [];
     return '<span>' . ($c ? '⚽ ' . implode(', ', $c) : '') . '</span>'
          . '<span>' . ($f ? implode(', ', $f) . ' ⚽' : '') . '</span>';
+}
+
+function lista_cartoes(array $db, array $j): string
+{
+    $out = [];
+    foreach (['casa', 'fora'] as $lado) {
+        $itens = [];
+        foreach ($db['times'][$j[$lado]]['jogadores'] as $p) {
+            $c = $j['cartoes'][$p['id']] ?? null;
+            if (!$c) continue;
+            $ic = str_repeat('<i class="cartao cartao-a"></i>', (int)$c['a']) . ($c['v'] ? '<i class="cartao cartao-v"></i>' : '');
+            $itens[] = $ic . e($p['nome']);
+        }
+        $out[] = '<span>' . implode(', ', $itens) . '</span>';
+    }
+    return implode('', $out);
+}
+
+/** Ex.: "3 + 2 = 5 | Faltas | 4 + 1 = 5" (vazio se nada foi lançado). */
+function texto_faltas(array $j): string
+{
+    $f = $j['faltas'] ?? [];
+    $tem = false;
+    $lados = [];
+    foreach (['casa', 'fora'] as $lado) {
+        $t1 = $f[$lado][1] ?? null;
+        $t2 = $f[$lado][2] ?? null;
+        if ($t1 !== null || $t2 !== null) $tem = true;
+        $lados[$lado] = '<b>' . (int)$t1 . '</b> + <b>' . (int)$t2 . '</b> = <b>' . ((int)$t1 + (int)$t2) . '</b>';
+    }
+    if (!$tem) return '';
+    return '<span>' . $lados['casa'] . '</span><span>Faltas (1º + 2º)</span><span>' . $lados['fora'] . '</span>';
 }

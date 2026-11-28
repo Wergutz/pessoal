@@ -97,7 +97,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 if ($jogo['casa'] && $soma[$jogo['casa']] > (int)$gc) throw new RuntimeException('Há mais gols marcados por jogadores do mandante do que no placar.');
                 if ($jogo['fora'] && $soma[$jogo['fora']] > (int)$gf) throw new RuntimeException('Há mais gols marcados por jogadores do visitante do que no placar.');
 
-                db_update(function (&$db) use ($id, $gc, $gf, $pc, $pf, $enc, $gols) {
+                // cartões por jogador (amarelos 0–2, vermelho 0–1)
+                $cartoes = [];
+                foreach (array_filter([$jogo['casa'], $jogo['fora']]) as $tid) {
+                    foreach ($dbv['times'][$tid]['jogadores'] as $p) {
+                        $a = min(2, max(0, (int)($_POST['ca'][$p['id']] ?? 0)));
+                        $v = !empty($_POST['cv'][$p['id']]) ? 1 : 0;
+                        if ($a || $v) $cartoes[$p['id']] = ['a' => $a, 'v' => $v];
+                    }
+                }
+                // faltas por time em cada tempo
+                $faltas = [];
+                foreach (['casa', 'fora'] as $lado) {
+                    foreach ([1, 2] as $tempo) {
+                        $val = $_POST['faltas'][$lado][$tempo] ?? '';
+                        $faltas[$lado][$tempo] = $val === '' ? null : min(99, max(0, (int)$val));
+                    }
+                }
+
+                db_update(function (&$db) use ($id, $gc, $gf, $pc, $pf, $enc, $gols, $cartoes, $faltas) {
                     foreach ($db['jogos'] as &$j) {
                         if ($j['id'] !== $id) continue;
                         $j['data']  = preg_match('/^\d{4}-\d{2}-\d{2}$/', $_POST['data'] ?? '') ? $_POST['data'] : '';
@@ -107,6 +125,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         $j['gc'] = $gc; $j['gf'] = $gf; $j['pc'] = $pc; $j['pf'] = $pf;
                         $j['encerrado'] = $enc;
                         $j['gols'] = $gols;
+                        $j['cartoes'] = $cartoes;
+                        $j['faltas'] = $faltas;
                     }
                 });
                 flash('Jogo ' . $id . ' salvo.');
@@ -349,17 +369,42 @@ elseif ($aba === 'jogo' && $coord):
           <p class="muted pequeno">Pênaltis só são considerados se o jogo terminar empatado.</p>
         <?php endif; ?>
 
-        <h3>Goleadores</h3>
+        <h3>Faltas por tempo</h3>
+        <div class="faltas-form">
+          <?php foreach (['casa', 'fora'] as $lado): $tid = $j[$lado]; ?>
+            <div>
+              <h4><?= escudo($db, $tid, 'xs') ?> <?= e($db['times'][$tid]['nome']) ?></h4>
+              <div class="linha-form">
+                <?php foreach ([1, 2] as $tempo): $fv = $j['faltas'][$lado][$tempo] ?? null; ?>
+                  <label><?= $tempo ?>º tempo <input type="number" min="0" max="99" name="faltas[<?= $lado ?>][<?= $tempo ?>]" value="<?= $fv === null ? '' : (int)$fv ?>" placeholder="0"></label>
+                <?php endforeach; ?>
+              </div>
+            </div>
+          <?php endforeach; ?>
+        </div>
+
+        <h3>Gols e cartões</h3>
         <div class="grade-2">
           <?php foreach ([$j['casa'], $j['fora']] as $tid): $t = $db['times'][$tid]; ?>
             <div>
               <h4><?= escudo($db, $tid, 'xs') ?> <?= e($t['nome']) ?></h4>
               <?php if (!$t['jogadores']): ?>
                 <p class="muted pequeno">Elenco não cadastrado.</p>
-              <?php else: foreach ($t['jogadores'] as $p): ?>
-                <label class="gol-linha"><span><?= e($p['numero']) ? e($p['numero']) . ' · ' : '' ?><?= e($p['nome']) ?></span>
-                  <input type="number" min="0" max="20" name="gol[<?= e($p['id']) ?>]" value="<?= (int)($j['gols'][$p['id']] ?? 0) ?: '' ?>" placeholder="0"></label>
-              <?php endforeach; endif; ?>
+              <?php else: ?>
+                <table class="tabela form-tabela sumula-tab">
+                  <thead><tr><th class="esq">Jogador</th><th>Gols</th><th title="Cartões amarelos">🟨</th><th title="Cartão vermelho">🟥</th></tr></thead>
+                  <tbody>
+                  <?php foreach ($t['jogadores'] as $p): $pid = e($p['id']); $c = $j['cartoes'][$p['id']] ?? ['a' => 0, 'v' => 0]; ?>
+                    <tr>
+                      <td class="esq"><?= ($p['numero'] ?? '') !== '' ? e($p['numero']) . ' · ' : '' ?><?= e($p['nome']) ?></td>
+                      <td><input class="in-num" type="number" min="0" max="20" name="gol[<?= $pid ?>]" value="<?= (int)($j['gols'][$p['id']] ?? 0) ?: '' ?>" placeholder="0"></td>
+                      <td><select class="in-num" name="ca[<?= $pid ?>]"><option value="0">–</option><option value="1" <?= $c['a'] == 1 ? 'selected' : '' ?>>1</option><option value="2" <?= $c['a'] == 2 ? 'selected' : '' ?>>2</option></select></td>
+                      <td><input type="checkbox" name="cv[<?= $pid ?>]" value="1" <?= $c['v'] ? 'checked' : '' ?>></td>
+                    </tr>
+                  <?php endforeach; ?>
+                  </tbody>
+                </table>
+              <?php endif; ?>
             </div>
           <?php endforeach; ?>
         </div>

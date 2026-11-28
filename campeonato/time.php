@@ -22,6 +22,18 @@ foreach ($db['jogos'] as $j) {
     if (!$j['encerrado']) continue;
     foreach ($j['gols'] as $pid => $q) $gols[$pid] = ($gols[$pid] ?? 0) + (int)$q;
 }
+// cartões e faltas (contam também jogos ainda não encerrados, se lançados)
+$ca = $cv = [];
+$faltasTime = 0;
+foreach ($db['jogos'] as $j) {
+    foreach ($j['cartoes'] ?? [] as $pid => $c) {
+        $ca[$pid] = ($ca[$pid] ?? 0) + (int)$c['a'];
+        $cv[$pid] = ($cv[$pid] ?? 0) + (int)$c['v'];
+    }
+    foreach (['casa', 'fora'] as $lado) {
+        if ($j[$lado] === $tid) $faltasTime += (int)($j['faltas'][$lado][1] ?? 0) + (int)($j['faltas'][$lado][2] ?? 0);
+    }
+}
 $jogadores = $t['jogadores'];
 usort($jogadores, fn($a, $b) => (int)($a['numero'] ?: 999) <=> (int)($b['numero'] ?: 999)); // estável: sem número mantém a ordem
 
@@ -31,7 +43,7 @@ topo($t['nome'], 'times');
   <?= escudo($db, $tid, 'xl') ?>
   <div>
     <h1><?= e($t['nome']) ?></h1>
-    <p><?= $pos ?>º lugar · <?= $linha['P'] ?> pts · <?= $linha['V'] ?>V <?= $linha['E'] ?>E <?= $linha['D'] ?>D · SG <?= $linha['SG'] ?></p>
+    <p><?= $pos ?>º lugar · <?= $linha['P'] ?> pts · <?= $linha['V'] ?>V <?= $linha['E'] ?>E <?= $linha['D'] ?>D · SG <?= $linha['SG'] ?> · <?= $faltasTime ?> faltas</p>
   </div>
 </section>
 
@@ -48,7 +60,7 @@ topo($t['nome'], 'times');
       <p class="muted">Elenco ainda não cadastrado.</p>
     <?php else: ?>
       <table class="tabela compacta">
-        <thead><tr><th>Nº</th><th class="esq">Jogador</th><th class="esq">Posição</th><th>Gols</th></tr></thead>
+        <thead><tr><th>Nº</th><th class="esq">Jogador</th><th class="esq">Posição</th><th>Gols</th><th title="Cartões amarelos"><i class="cartao cartao-a"></i></th><th title="Cartões vermelhos"><i class="cartao cartao-v"></i></th></tr></thead>
         <tbody>
         <?php foreach ($jogadores as $p): ?>
           <tr>
@@ -56,6 +68,8 @@ topo($t['nome'], 'times');
             <td class="esq"><?= e($p['nome']) ?></td>
             <td class="esq muted"><?= e($p['posicao'] ?? '') ?></td>
             <td><?= $gols[$p['id']] ?? 0 ?></td>
+            <td><?= $ca[$p['id']] ?? 0 ?></td>
+            <td><?= $cv[$p['id']] ?? 0 ?></td>
           </tr>
         <?php endforeach; ?>
         </tbody>

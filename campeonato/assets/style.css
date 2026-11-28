@@ -182,3 +182,16 @@ label.check { display: flex; align-items: center; color: var(--txt); }
 @media (max-width: 500px) { .stats { grid-template-columns: repeat(2, 1fr); } }
 @media (max-width: 600px) { .marca img + span { display: none; } }
 .imprimir-btn { margin-left: auto; text-transform: none; letter-spacing: 0; }
+.faltas-form { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-bottom: 8px; }
+.faltas-form input { text-align: center; }
+@media (max-width: 800px) { .faltas-form { grid-template-columns: 1fr; } }
+.sumula-tab td { padding: 4px; }
+.sumula-tab .in-num { width: 60px; margin: 0 auto; padding: 6px; text-align: center; }
+.sumula-tab input[type=checkbox] { width: 18px; height: 18px; margin: 0; }
+.cartoes { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; font-size: .78rem; color: var(--muted); margin-top: 4px; }
+.cartoes span:first-child, .faltas-linha span:first-child { text-align: right; }
+.faltas-linha { display: grid; grid-template-columns: 1fr auto 1fr; gap: 12px; font-size: .75rem; color: var(--muted); margin-top: 4px; }
+.faltas-linha b { color: var(--txt); font-weight: 600; }
+.cartao { display: inline-block; width: 8px; height: 11px; border-radius: 2px; vertical-align: -1px; margin-right: 2px; }
+.cartao-a { background: #facc15; }
+.cartao-v { background: #ef4444; }
