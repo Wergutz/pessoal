@@ -195,3 +195,14 @@ label.check { display: flex; align-items: center; color: var(--txt); }
 .cartao { display: inline-block; width: 8px; height: 11px; border-radius: 2px; vertical-align: -1px; margin-right: 2px; }
 .cartao-a { background: #facc15; }
 .cartao-v { background: #ef4444; }
+.faltas-tempo { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+.ft-label { width: 64px; font-size: .85rem; font-weight: 700; color: var(--muted); }
+.ft-caixas { display: inline-flex; gap: 6px; }
+form label.ft-caixa { margin: 0; cursor: pointer; display: inline-block; }
+.ft-caixa input { position: absolute; opacity: 0; pointer-events: none; }
+.ft-caixa span { display: inline-flex; width: 34px; height: 34px; align-items: center; justify-content: center; border: 2px solid var(--linha); border-radius: 6px; color: var(--muted); font-weight: 700; background: var(--bg); user-select: none; }
+.ft-caixa input:checked + span { background: var(--amarelo); border-color: var(--amarelo); color: #000; }
+.ft-caixa input:focus-visible + span { outline: 2px solid #fff; }
+form label.ft-so { margin: 0; display: inline-flex; align-items: center; gap: 6px; font-size: .8rem; }
+.ft-so input { width: 64px; margin: 0; text-align: center; padding: 6px; }
+.faltas-linha .so { color: #fb923c; font-weight: 600; white-space: nowrap; }

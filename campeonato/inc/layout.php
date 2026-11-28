@@ -16,7 +16,7 @@ function topo(string $titulo, string $ativo = ''): void
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title><?= e($titulo) ?> · <?= e($db['nome']) ?></title>
-<link rel="stylesheet" href="assets/style.css?v=6">
+<link rel="stylesheet" href="assets/style.css?v=7">
 </head>
 <body>
 <header class="topo">
@@ -145,7 +145,9 @@ function texto_faltas(array $j): string
         $t1 = $f[$lado][1] ?? null;
         $t2 = $f[$lado][2] ?? null;
         if ($t1 !== null || $t2 !== null) $tem = true;
-        $lados[$lado] = '<b>' . (int)$t1 . '</b> + <b>' . (int)$t2 . '</b> = <b>' . ((int)$t1 + (int)$t2) . '</b>';
+        $so = max(0, (int)$t1 - 5) + max(0, (int)$t2 - 5);
+        $lados[$lado] = '<b>' . (int)$t1 . '</b> + <b>' . (int)$t2 . '</b> = <b>' . ((int)$t1 + (int)$t2) . '</b>'
+            . ($so ? ' <span class="so">' . $so . ' shootout' . ($so > 1 ? 's' : '') . '</span>' : '');
     }
     if (!$tem) return '';
     return '<span>' . $lados['casa'] . '</span><span>Faltas (1º + 2º)</span><span>' . $lados['fora'] . '</span>';

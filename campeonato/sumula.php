@@ -16,7 +16,7 @@ if (!$jogos) {
     redirect('painel.php?aba=jogos');
 }
 
-const LINHAS_MIN = 18;
+const LINHAS_MIN = 16;
 
 function data_extenso(string $d): string
 {
@@ -53,9 +53,15 @@ function bloco_time(array $db, array $j, string $lado): void
         </tbody>
       </table>
       <table class="faltas">
-        <tr><th colspan="12">Faltas do time — marque um X a cada falta</th></tr>
+        <tr><th></th><th colspan="5" class="f-h">Faltas (1 X por falta)</th><th class="f-gap"></th><th colspan="5" class="f-h f-so-h">Shootout — 6ª falta em diante</th><th></th></tr>
         <?php foreach ([1, 2] as $tempo): ?>
-          <tr><td class="f-tempo"><?= $tempo ?>º tempo</td><?php for ($n = 1; $n <= 10; $n++): ?><td class="f-box"><?= $n ?></td><?php endfor; ?><td class="f-total">Total:</td></tr>
+          <tr>
+            <td class="f-tempo"><?= $tempo ?>º tempo</td>
+            <?php for ($n = 1; $n <= 5; $n++): ?><td class="f-box"><?= $n ?></td><?php endfor; ?>
+            <td class="f-gap"></td>
+            <?php for ($n = 6; $n <= 10; $n++): ?><td class="f-so"><?= $n ?></td><?php endfor; ?>
+            <td class="f-total">Total</td>
+          </tr>
         <?php endforeach; ?>
       </table>
       <div class="linha-campo">Técnico / responsável: <span></span></div>
@@ -105,11 +111,15 @@ function bloco_time(array $db, array $j, string $lado): void
   .c-gol { width: 52px; }
   .c-cart { width: 26px; }
   .linha-campo { margin-top: 8px; }
-  .faltas { width: 100%; border-collapse: collapse; margin-top: 6px; }
-  .faltas th { font-size: 8.5px; text-transform: uppercase; text-align: left; padding: 2px 0; font-weight: bold; }
-  .faltas td { border: 1px solid #000; height: 20px; text-align: center; font-size: 7.5px; color: #999; vertical-align: top; padding: 1px; }
-  .faltas .f-tempo { width: 46px; font-size: 9px; color: #000; text-align: left; vertical-align: middle; background: #eee; font-weight: bold; }
-  .faltas .f-total { width: 50px; font-size: 9px; color: #000; text-align: left; vertical-align: middle; }
+  .faltas { width: 100%; border-collapse: separate; border-spacing: 2px; margin-top: 6px; }
+  .faltas th { font-size: 7.5px; text-transform: uppercase; text-align: center; padding: 0; font-weight: bold; }
+  .faltas th.f-so-h { color: #b45309; }
+  .faltas td { height: 24px; text-align: left; vertical-align: top; font-size: 6.5px; color: #888; padding: 1px 2px; }
+  .faltas .f-tempo { width: 44px; font-size: 9px; color: #000; vertical-align: middle; background: #eee; font-weight: bold; border: 1px solid #000; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .faltas .f-box { border: 2px solid #000; width: 24px; }
+  .faltas .f-gap { width: 4px; padding: 0; border: 0; }
+  .faltas .f-so { border: 1px dashed #b45309; width: 20px; background: #fdeedd; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .faltas .f-total { width: 34px; font-size: 8px; color: #000; vertical-align: top; border-bottom: 1px solid #000; }
   .assin { margin-top: 22px; border-top: 1px solid #000; text-align: center; font-size: 9px; padding-top: 2px; }
   .obs { border: 1px solid #000; min-height: 60px; padding: 4px; margin-top: 8px; flex: 1; }
   .obs b, .rodape-assin b { font-size: 9px; text-transform: uppercase; }
@@ -168,7 +178,7 @@ function bloco_time(array $db, array $j, string $lado): void
     <?php bloco_time($db, $j, 'casa'); ?>
     <?php bloco_time($db, $j, 'fora'); ?>
   </div>
-  <div class="legenda">Gols: marque um traço por gol (ex.: | | ). CA = cartão amarelo · CV = cartão vermelho.<?= $mata ? ' Jogo eliminatório: em caso de empate, decisão por pênaltis.' : '' ?></div>
+  <div class="legenda">Gols: marque um traço por gol (ex.: | | ). CA = cartão amarelo · CV = cartão vermelho. Faltas: a partir da 6ª falta no tempo, cada falta é um shootout.<?= $mata ? ' Jogo eliminatório: em caso de empate, decisão por pênaltis.' : '' ?></div>
 
   <div class="obs"><b>Observações / ocorrências</b></div>
 

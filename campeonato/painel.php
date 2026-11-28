@@ -110,8 +110,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $faltas = [];
                 foreach (['casa', 'fora'] as $lado) {
                     foreach ([1, 2] as $tempo) {
-                        $val = $_POST['faltas'][$lado][$tempo] ?? '';
-                        $faltas[$lado][$tempo] = $val === '' ? null : min(99, max(0, (int)$val));
+                        // até 5 faltas em caixinhas; da 6ª em diante cada falta é um shootout
+                        $caixas = min(5, count((array)($_POST['faltas'][$lado][$tempo] ?? [])));
+                        $so = min(50, max(0, (int)($_POST['shootouts'][$lado][$tempo] ?? 0)));
+                        if ($so > 0) $caixas = 5; // shootout só existe depois da 5ª falta
+                        $faltas[$lado][$tempo] = $caixas + $so;
                     }
                 }
 
@@ -370,15 +373,22 @@ elseif ($aba === 'jogo' && $coord):
         <?php endif; ?>
 
         <h3>Faltas por tempo</h3>
+        <p class="muted pequeno">Marque uma caixa para cada falta (até 5). A partir da 6ª falta, cada falta é um shootout: informe a quantidade.</p>
         <div class="faltas-form">
           <?php foreach (['casa', 'fora'] as $lado): $tid = $j[$lado]; ?>
             <div>
               <h4><?= escudo($db, $tid, 'xs') ?> <?= e($db['times'][$tid]['nome']) ?></h4>
-              <div class="linha-form">
-                <?php foreach ([1, 2] as $tempo): $fv = $j['faltas'][$lado][$tempo] ?? null; ?>
-                  <label><?= $tempo ?>º tempo <input type="number" min="0" max="99" name="faltas[<?= $lado ?>][<?= $tempo ?>]" value="<?= $fv === null ? '' : (int)$fv ?>" placeholder="0"></label>
-                <?php endforeach; ?>
-              </div>
+              <?php foreach ([1, 2] as $tempo): $fv = (int)($j['faltas'][$lado][$tempo] ?? 0); ?>
+                <div class="faltas-tempo">
+                  <span class="ft-label"><?= $tempo ?>º tempo</span>
+                  <span class="ft-caixas">
+                    <?php for ($n = 1; $n <= 5; $n++): ?>
+                      <label class="ft-caixa"><input type="checkbox" name="faltas[<?= $lado ?>][<?= $tempo ?>][]" value="<?= $n ?>" <?= $n <= $fv ? 'checked' : '' ?>><span><?= $n ?></span></label>
+                    <?php endfor; ?>
+                  </span>
+                  <label class="ft-so">Shootouts <input type="number" min="0" max="50" name="shootouts[<?= $lado ?>][<?= $tempo ?>]" value="<?= max(0, $fv - 5) ?: '' ?>" placeholder="0"></label>
+                </div>
+              <?php endforeach; ?>
             </div>
           <?php endforeach; ?>
         </div>
@@ -414,6 +424,20 @@ elseif ($aba === 'jogo' && $coord):
       <?php if ($definido): ?>
         <label class="check"><input type="checkbox" name="encerrado" value="1" <?= $j['encerrado'] ? 'checked' : '' ?>> Jogo encerrado (conta na classificação)</label>
       <?php endif; ?>
+      <script>
+        // marcar a caixa N marca de 1 até N; clicar na última marcada desmarca ela
+        document.querySelectorAll('.ft-caixas').forEach(function (grupo) {
+          var cx = grupo.querySelectorAll('input');
+          cx.forEach(function (c, i) {
+            c.addEventListener('click', function () {
+              var ultima = 0; cx.forEach(function (o, k) { if (o !== c && o.checked) ultima = k + 1; });
+              var alvo = (!c.checked && ultima <= i) ? i : i + 1;
+              if (!c.checked && ultima > i) alvo = i + 1;
+              cx.forEach(function (o, k) { o.checked = k < alvo; });
+            });
+          });
+        });
+      </script>
       <div class="acoes"><button class="btn">Salvar</button> <a href="sumula.php?id=<?= e($j['id']) ?>" target="_blank">🖨️ Imprimir súmula</a> <a href="painel.php?aba=jogos">Cancelar</a></div>
     </form>
   </section>
