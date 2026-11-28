@@ -36,7 +36,7 @@ topo('Classificação', 'index');
 <section class="card">
   <h2>Classificação <a class="btn btn-sm btn-sec imprimir-btn" href="imprimir.php" target="_blank">🖨️ Imprimir</a></h2>
   <div class="tabela-wrap">
-  <table class="tabela">
+  <table class="tabela tabela-classif">
     <thead>
       <tr><th>#</th><th class="esq">Equipe</th><th title="Pontos">P</th><th title="Jogos">J</th><th title="Vitórias">V</th><th title="Empates">E</th><th title="Derrotas">D</th><th title="Gols pró">GP</th><th title="Gols contra">GC</th><th title="Saldo de gols">SG</th><th class="ocultar-mob">Últimos</th></tr>
     </thead>
