@@ -249,3 +249,7 @@ input::placeholder, textarea::placeholder { color: #8d97a5; opacity: 1; }
   .tabela-classif th:nth-child(9), .tabela-classif td:nth-child(9) { display: none; }
   .tabela-classif .time-link { white-space: normal; }
 }
+.so-mob { display: none; }
+@media (max-width: 600px) { .so-mob { display: inline; } }
+.artilharia .gols-col strong { font-size: 1.15rem; color: var(--amarelo); }
+.artilharia td { padding-top: 10px; padding-bottom: 10px; }

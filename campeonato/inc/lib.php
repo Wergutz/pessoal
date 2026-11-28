@@ -443,13 +443,17 @@ function artilharia(array $db): array
     $idx = [];
     foreach ($db['times'] as $tid => $t) {
         foreach ($t['jogadores'] as $p) {
-            $idx[$p['id']] = ['nome' => $p['nome'], 'numero' => $p['numero'] ?? '', 'time' => $tid, 'gols' => 0];
+            $idx[$p['id']] = ['id' => $p['id'], 'nome' => $p['nome'], 'numero' => $p['numero'] ?? '', 'time' => $tid, 'gols' => 0, 'jogos' => 0, 'vivo' => 0];
         }
     }
     foreach ($db['jogos'] as $j) {
-        if (!$j['encerrado']) continue;
+        // conta jogos encerrados e também os em andamento (placar parcial)
+        if (!$j['encerrado'] && empty($j['andamento'])) continue;
         foreach ($j['gols'] as $pid => $q) {
-            if (isset($idx[$pid])) $idx[$pid]['gols'] += (int)$q;
+            if (!isset($idx[$pid]) || (int)$q <= 0) continue;
+            $idx[$pid]['gols'] += (int)$q;
+            $idx[$pid]['jogos']++;
+            if (!$j['encerrado']) $idx[$pid]['vivo'] += (int)$q;
         }
     }
     $lista = array_values(array_filter($idx, fn($p) => $p['gols'] > 0));

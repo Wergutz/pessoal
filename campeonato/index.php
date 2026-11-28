@@ -92,12 +92,13 @@ topo('Classificação', 'index');
     <?php else: ?>
       <table class="tabela compacta">
         <tbody>
-        <?php foreach (array_slice($art, 0, 10) as $i => $p): ?>
+        <?php foreach (array_slice($art, 0, 5) as $i => $p): ?>
           <tr><td><?= $i + 1 ?></td><td class="esq"><?= escudo($db, $p['time'], 'xs') ?> <?= nome_jogador($p) ?> <span class="muted">· <?= e($db['times'][$p['time']]['sigla']) ?></span></td><td><strong><?= $p['gols'] ?></strong></td></tr>
         <?php endforeach; ?>
         </tbody>
       </table>
     <?php endif; ?>
+    <a class="mais" href="artilharia.php">Ver artilharia completa →</a>
   </section>
 </div>
 
