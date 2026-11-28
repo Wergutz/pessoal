@@ -41,6 +41,14 @@ $temPos = (bool)array_filter(array_column($jogadores, 'posicao'));
 
 topo($t['nome'], 'times');
 ?>
+<nav class="nav-times">
+  <a class="voltar" href="times.php">← Todas as equipes</a>
+  <div class="filtros">
+    <?php foreach ($db['times'] as $oid => $o): ?>
+      <a href="time.php?id=<?= e($oid) ?>" class="chip <?= $oid === $tid ? 'ativo' : '' ?>" title="<?= e($o['nome']) ?>"><?= escudo($db, $oid, 'xs') ?> <span class="chip-nome"><?= e($o['nome']) ?></span></a>
+    <?php endforeach; ?>
+  </div>
+</nav>
 <section class="hero-time" style="--c1:<?= e($t['cor1']) ?>;--c2:<?= e($t['cor2']) ?>">
   <?= escudo($db, $tid, 'xl') ?>
   <div>
