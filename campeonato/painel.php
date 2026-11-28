@@ -83,10 +83,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                 $num = fn($k) => ($_POST[$k] ?? '') === '' ? null : max(0, (int)$_POST[$k]);
                 $gc = $num('gc'); $gf = $num('gf'); $pc = $num('pc'); $pf = $num('pf');
-                $enc = !empty($_POST['encerrado']);
+                // Placar preenchido = jogo encerrado (conta na tabela), a não ser que esteja marcado "em andamento".
+                $andamento = !empty($_POST['andamento']);
+                if (($gc === null) !== ($gf === null)) throw new RuntimeException('Preencha o placar dos dois times.');
+                if ($gc !== null && ($jogo['casa'] === null || $jogo['fora'] === null)) throw new RuntimeException('Os participantes deste jogo ainda não estão definidos.');
+                $enc = $gc !== null && !$andamento;
                 if ($enc) {
-                    if ($jogo['casa'] === null || $jogo['fora'] === null) throw new RuntimeException('Os participantes deste jogo ainda não estão definidos.');
-                    if ($gc === null || $gf === null) throw new RuntimeException('Informe o placar para encerrar o jogo.');
                     if ($jogo['fase'] !== 'grupo' && $gc === $gf && ($pc === null || $pf === null || $pc === $pf))
                         throw new RuntimeException('Jogo eliminatório empatado: informe o placar dos pênaltis (com vencedor).');
                 }
@@ -142,6 +144,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         $j['obs']   = mb_substr(trim($_POST['obs'] ?? ''), 0, 200);
                         $j['gc'] = $gc; $j['gf'] = $gf; $j['pc'] = $pc; $j['pf'] = $pf;
                         $j['encerrado'] = $enc;
+                        $j['andamento'] = !$enc && $gc !== null;
                         $j['gols'] = $gols;
                         $j['cartoes'] = $cartoes;
                         $j['faltas'] = $faltas;
@@ -149,7 +152,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     }
                 });
                 $falta = $enc && $jogo['casa'] && count($goleiros) < 2;
-                flash('Jogo ' . $id . ' salvo.' . ($falta ? ' Atenção: informe o goleiro dos dois times (conta para o troféu de goleiro menos vazado).' : ''), $falta ? 'erro' : 'ok');
+                $msg = 'Jogo ' . $id . ' salvo';
+                if ($enc) $msg .= ': resultado final ' . $gc . ' x ' . $gf . ' — já conta na classificação.';
+                elseif ($gc !== null) $msg .= ': placar parcial ' . $gc . ' x ' . $gf . ' (em andamento, ainda não conta na classificação).';
+                else $msg .= ' (sem placar).';
+                flash($msg . ($falta ? ' Atenção: informe o goleiro dos dois times (conta para o troféu de goleiro menos vazado).' : ''), $falta ? 'erro' : 'ok');
                 $volta = 'painel.php?aba=jogos';
                 break;
 
@@ -347,7 +354,7 @@ elseif ($aba === 'jogos' && $coord): ?>
           <td class="dir"><?= e(nome_time($db, $j['casa'], rotulo_vaga($j, 'casa'))) ?></td>
           <td class="nowrap"><?= placar($j) ?></td>
           <td class="esq"><?= e(nome_time($db, $j['fora'], rotulo_vaga($j, 'fora'))) ?></td>
-          <td><?= $j['encerrado'] ? '<span class="tag tag-ok">Encerrado</span>' : '<span class="tag">Pendente</span>' ?></td>
+          <td><?= $j['encerrado'] ? '<span class="tag tag-ok">Encerrado</span>' : (!empty($j['andamento']) ? '<span class="tag tag-vivo">Em andamento</span>' : '<span class="tag">Pendente</span>') ?></td>
           <td class="nowrap"><a class="btn btn-sm" href="painel.php?aba=jogo&id=<?= e($j['id']) ?>">Editar</a> <a class="btn btn-sm btn-sec" href="sumula.php?id=<?= e($j['id']) ?>" target="_blank" title="Imprimir súmula">🖨️ Súmula</a></td>
         </tr>
       <?php endforeach; ?>
@@ -459,7 +466,8 @@ elseif ($aba === 'jogo' && $coord):
       <?php endif; ?>
       <label>Observação <input name="obs" value="<?= e($j['obs']) ?>" maxlength="200" placeholder="Ex.: W.O., jogo adiado..."></label>
       <?php if ($definido): ?>
-        <label class="check"><input type="checkbox" name="encerrado" value="1" <?= $j['encerrado'] ? 'checked' : '' ?>> Jogo encerrado (conta na classificação)</label>
+        <label class="check"><input type="checkbox" name="andamento" value="1" <?= !empty($j['andamento']) ? 'checked' : '' ?>> Jogo em andamento — placar parcial (ainda não conta na classificação)</label>
+        <p class="muted pequeno">Com o placar preenchido e esta caixa desmarcada, o jogo é encerrado e já entra na classificação. Para "desencerrar", apague o placar ou marque em andamento.</p>
       <?php endif; ?>
       <script>
         // marcar a caixa N marca de 1 até N; clicar na última marcada desmarca ela

@@ -1,3 +1,4 @@
 data/db.json
 uploads/*
 !uploads/.htaccess
+data/sessoes/

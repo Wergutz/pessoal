@@ -7,7 +7,13 @@ date_default_timezone_set('America/Sao_Paulo');
 // Sessão
 // ------------------------------------------------------------
 if (session_status() !== PHP_SESSION_ACTIVE) {
+    // sessão de 12 h em pasta própria (o login não cai no meio de um jogo)
+    $dirSess = __DIR__ . '/../data/sessoes';
+    if (!is_dir($dirSess)) @mkdir($dirSess, 0700, true);
+    if (is_dir($dirSess) && is_writable($dirSess)) session_save_path($dirSess);
+    ini_set('session.gc_maxlifetime', '43200');
     session_set_cookie_params([
+        'lifetime' => 43200,
         'httponly' => true,
         'samesite' => 'Lax',
         'secure'   => !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off',
@@ -405,6 +411,20 @@ function db(): array
             aplicar_correcoes();
             $db = db_load();
         }
+        if (empty($db['placar_encerra'])) {
+            db_update(function (&$db) {
+                if (!empty($db['placar_encerra'])) return;
+                foreach ($db['jogos'] as &$j) {
+                    if (!$j['encerrado'] && empty($j['andamento']) && $j['gc'] !== null && $j['gf'] !== null && $j['casa'] !== null && $j['fora'] !== null) {
+                        $empateMata = $j['fase'] !== 'grupo' && $j['gc'] === $j['gf'] && ($j['pc'] === null || $j['pc'] === $j['pf']);
+                        if (!$empateMata) $j['encerrado'] = true;
+                    }
+                }
+                unset($j);
+                $db['placar_encerra'] = true;
+            });
+            $db = db_load();
+        }
         if (($db['tabela_versao'] ?? 1) < (cfg()['tabela_versao'] ?? 1)) {
             migrar_tabela();
             $db = db_load();
@@ -548,7 +568,11 @@ function csrf_check(): void
 {
     if (!hash_equals($_SESSION['csrf'] ?? '', $_POST['csrf'] ?? '')) {
         http_response_code(400);
-        die('Sessão expirada. Volte e tente novamente.');
+        die('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
+          . '<body style="font-family:sans-serif;padding:24px;background:#111;color:#eee">'
+          . '<h2>Sua sessão expirou</h2><p>Nada foi salvo. Toque em <b>Voltar</b> (os dados digitados continuam no formulário), '
+          . '<a style="color:#f5c518" href="login.php" target="_blank">entre de novo numa nova aba</a> e depois salve outra vez.</p>'
+          . '<p><button onclick="history.back()" style="padding:10px 18px;font-weight:bold">← Voltar</button></p></body>');
     }
 }
 
@@ -664,7 +688,12 @@ function data_br(string $d): string
 
 function placar(array $j): string
 {
-    if (!$j['encerrado']) return '<span class="vs">x</span>';
+    if (!$j['encerrado']) {
+        if (!empty($j['andamento']) && $j['gc'] !== null) {
+            return '<strong>' . (int)$j['gc'] . '</strong> <span class="vs">x</span> <strong>' . (int)$j['gf'] . '</strong><div class="ao-vivo">em andamento</div>';
+        }
+        return '<span class="vs">x</span>';
+    }
     $s = '<strong>' . (int)$j['gc'] . '</strong> <span class="vs">x</span> <strong>' . (int)$j['gf'] . '</strong>';
     if ($j['pc'] !== null && $j['pf'] !== null && $j['fase'] !== 'grupo' && $j['gc'] === $j['gf']) {
         $s .= '<div class="penaltis">(' . (int)$j['pc'] . ' x ' . (int)$j['pf'] . ' pên.)</div>';

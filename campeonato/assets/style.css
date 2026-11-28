@@ -219,3 +219,5 @@ form label.ft-so { margin: 0; display: inline-flex; align-items: center; gap: 6p
 .premio small { display: block; color: var(--amarelo); font-weight: 800; letter-spacing: .08em; }
 .premio strong { font-size: 1.15rem; }
 .tabela tr.lider td { background: rgba(245, 197, 24, .12); }
+.ao-vivo { font-size: .65rem; font-weight: 800; color: #fb923c; text-transform: uppercase; letter-spacing: .05em; }
+.tag-vivo { background: #7c2d12; color: #fed7aa; border-color: #9a3412; }
