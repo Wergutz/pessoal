@@ -47,6 +47,7 @@ return [
     // Troca o nome do jogador com aquele número de camisa no time.
     'correcoes' => [
         ['id' => 'c1', 'time' => 'redsocks', 'numero' => '9', 'nome' => 'Tafarel Rodrigues'],
+        ['id' => 'c2', 'time' => 'caes', 'numero' => '6', 'nome' => 'Eduardo Lescano'],
     ],
 
     // Elencos oficiais (escalações da Copa do Rei VIII), na ordem da lista.
@@ -84,7 +85,7 @@ return [
             'Klaus Corrêa Alves',
             'Guilherme Rigatti',
             'Matheus C. Schneider',
-            'Felipe Mendes Felizzola',
+            'Eduardo Lescano',
             'Thiago Crestani Gajko',
             'Wendell Freitas da Silva',
             'Juan Wander Chaves',
