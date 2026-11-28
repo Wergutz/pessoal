@@ -20,6 +20,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($hash && password_verify($senha, $hash)) {
         session_regenerate_id(true);
         $_SESSION['user'] = $quem;
+        $_SESSION['nome'] = $quem === 'coord' ? mb_substr(trim((string)($_POST['nome'] ?? '')), 0, 30) : '';
         $_SESSION['tentativas'] = 0;
         redirect('painel.php');
     }
@@ -41,6 +42,16 @@ topo('Entrar', 'login');
         <?php endforeach; ?>
       </select>
     </label>
+    <label id="campo-nome">Seu nome <span class="muted">(coordenação — aparece no histórico de alterações)</span>
+      <input name="nome" maxlength="30" autocomplete="name" value="<?= e($_POST['nome'] ?? '') ?>">
+    </label>
+    <script>
+      (function () {
+        var s = document.querySelector('select[name=quem]'), c = document.getElementById('campo-nome');
+        function f() { c.style.display = s.value === 'coord' ? '' : 'none'; }
+        s.addEventListener('change', f); f();
+      })();
+    </script>
     <label>Senha
       <input type="password" name="senha" required autocomplete="current-password">
     </label>

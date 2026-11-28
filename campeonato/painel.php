@@ -3,6 +3,49 @@ require __DIR__ . '/inc/lib.php';
 require __DIR__ . '/inc/layout.php';
 
 exigir_login();
+
+/** Campos ocultos que reproduzem o que foi enviado (para reenviar após conflito). */
+function campos_ocultos(array $dados, string $prefixo = ''): string
+{
+    $h = '';
+    foreach ($dados as $k => $v) {
+        $nome = $prefixo === '' ? (string)$k : $prefixo . '[' . $k . ']';
+        if (is_array($v)) $h .= campos_ocultos($v, $nome);
+        else $h .= '<input type="hidden" name="' . e($nome) . '" value="' . e((string)$v) . '">';
+    }
+    return $h;
+}
+
+/** Outra pessoa salvou o mesmo jogo enquanto você editava: mostra as duas versões e deixa escolher. */
+function tela_conflito(array $atual): void
+{
+    $db = db();
+    foreach ($db['jogos'] as $x) if ($x['id'] === $atual['id']) $atual = $x; // com casa/fora resolvidos
+    $p = $_POST;
+    $p['versao'] = versao_jogo($atual);
+    $fmt = fn($gc, $gf) => ($gc === null || $gc === '') ? 'sem placar' : $gc . ' x ' . $gf;
+    topo('Conflito de edição', 'painel');
+    ?>
+    <section class="card">
+      <h2>⚠️ Este jogo foi alterado por outra pessoa</h2>
+      <p><strong><?= e(rotulo_jogo($atual)) ?> · <?= e(nome_time($db, $atual['casa'])) ?> x <?= e(nome_time($db, $atual['fora'])) ?></strong> foi salvo
+        por <strong><?= e($atual['alterado_por'] ?? 'outra pessoa') ?></strong><?= !empty($atual['alterado_em']) ? ' às ' . e($atual['alterado_em']) : '' ?> enquanto você editava.
+        <strong>Os seus dados ainda NÃO foram salvos.</strong></p>
+      <div class="grade-2">
+        <div class="card"><h3>Já salvo pelo outro</h3><p class="placar-grande"><?= e($fmt($atual['gc'], $atual['gf'])) ?></p>
+          <p class="muted pequeno"><?= $atual['encerrado'] ? 'Encerrado' : (!empty($atual['andamento']) ? 'Em andamento' : 'Pendente') ?></p></div>
+        <div class="card"><h3>O que você digitou</h3><p class="placar-grande"><?= e($fmt($_POST['gc'] ?? '', $_POST['gf'] ?? '')) ?></p>
+          <p class="muted pequeno"><?= !empty($_POST['andamento']) ? 'Em andamento' : (($_POST['gc'] ?? '') !== '' ? 'Encerrado' : 'Sem placar') ?></p></div>
+      </div>
+      <div class="acoes" style="margin-top:14px">
+        <form method="post" action="painel.php"><?= campos_ocultos($p) ?><button class="btn">Salvar os MEUS dados por cima</button></form>
+        <a class="btn btn-sec" href="painel.php?aba=jogo&id=<?= e($atual['id']) ?>">Descartar os meus e abrir o jogo atualizado</a>
+      </div>
+      <p class="muted pequeno">Combine com o outro coordenador antes de sobrescrever. A versão anterior sempre fica guardada na aba Backups.</p>
+    </section>
+    <?php
+    rodape();
+}
 $u = usuario();
 $coord = eh_coord();
 $aba = $_GET['aba'] ?? ($coord ? 'jogos' : 'inicio');
@@ -80,6 +123,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $jogo = null;
                 foreach ($dbv['jogos'] as $j) if ($j['id'] === $id) $jogo = $j;
                 if (!$jogo) throw new RuntimeException('Jogo não encontrado.');
+                $vForm = (string)($_POST['versao'] ?? '');
+                if ($vForm !== '' && $vForm !== versao_jogo($jogo)) throw new Conflito($jogo);
 
                 $num = fn($k) => ($_POST[$k] ?? '') === '' ? null : max(0, (int)$_POST[$k]);
                 $gc = $num('gc'); $gf = $num('gf'); $pc = $num('pc'); $pf = $num('pf');
@@ -137,6 +182,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 db_update(function (&$db) use ($id, $gc, $gf, $pc, $pf, $enc, $gols, $cartoes, $faltas, $goleiros) {
                     foreach ($db['jogos'] as &$j) {
                         if ($j['id'] !== $id) continue;
+                        $vForm = (string)($_POST['versao'] ?? '');
+                        if ($vForm !== '' && $vForm !== versao_jogo($j)) throw new Conflito($j);
+                        $j['alterado_por'] = quem_sou();
+                        $j['alterado_em'] = date('d/m H:i:s');
                         $j['data']  = preg_match('/^\d{4}-\d{2}-\d{2}$/', $_POST['data'] ?? '') ? $_POST['data'] : '';
                         $j['hora']  = preg_match('/^\d{2}:\d{2}$/', $_POST['hora'] ?? '') ? $_POST['hora'] : '';
                         $j['local'] = mb_substr(trim($_POST['local'] ?? ''), 0, 80);
@@ -224,7 +273,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 flash('Tabela reiniciada: todos os resultados foram apagados.');
                 break;
         }
-        $quem = $coord ? 'Coordenação' : (db()['times'][$u]['nome'] ?? $u);
+        $quem = quem_sou();
         $det = match ($acao) {
             'jogo'  => 'jogo ' . ($_POST['id'] ?? '') . ': placar ' . ($_POST['gc'] ?? '') . ' x ' . ($_POST['gf'] ?? '') . (!empty($_POST['andamento']) ? ' (em andamento)' : ''),
             'elenco', 'time' => $acao . ' ' . ($_POST['time'] ?? $u),
@@ -232,6 +281,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             default => $acao,
         };
         registrar($quem, $det);
+    } catch (Conflito $c) {
+        tela_conflito($c->atual);
+        exit;
     } catch (RuntimeException $ex) {
         flash($ex->getMessage(), 'erro');
     }
@@ -374,6 +426,7 @@ elseif ($aba === 'inicio' && !$coord):
 // Tela: lista de jogos (coordenação)
 // ------------------------------------------------------------
 elseif ($aba === 'jogos' && $coord): ?>
+  <script>setTimeout(function () { location.reload(); }, 60000); // atualiza a lista a cada 1 min (dois coordenadores)</script>
   <section class="card">
     <h2>Jogos e resultados</h2>
     <p class="muted pequeno">Clique em um jogo para lançar data, local, placar e goleadores. Semifinal e Final são preenchidas automaticamente ao fim da fase de classificação.</p>
@@ -420,10 +473,11 @@ elseif ($aba === 'jogo' && $coord):
 ?>
   <section class="card">
     <h2><?= e($j['id']) ?> · <?= e(nome_fase($j)) ?></h2>
+    <?php if (!empty($j['alterado_em'])): ?><p class="muted pequeno">Última alteração: <strong><?= e($j['alterado_por'] ?? '') ?></strong> às <?= e($j['alterado_em']) ?></p><?php endif; ?>
     <h3 class="confronto"><?= escudo($db, $j['casa']) ?> <?= e(nome_time($db, $j['casa'], rotulo_vaga($j, 'casa'))) ?> <span class="vs">x</span> <?= e(nome_time($db, $j['fora'], rotulo_vaga($j, 'fora'))) ?> <?= escudo($db, $j['fora']) ?></h3>
     <?php if (!$definido): ?><div class="aviso">Os participantes serão definidos automaticamente. Você já pode cadastrar data e local.</div><?php endif; ?>
     <form method="post">
-      <?= csrf_campo() ?><input type="hidden" name="acao" value="jogo"><input type="hidden" name="id" value="<?= e($j['id']) ?>"><input type="hidden" name="volta" value="painel.php?aba=jogo&id=<?= e($j['id']) ?>">
+      <?= csrf_campo() ?><input type="hidden" name="acao" value="jogo"><input type="hidden" name="versao" value="<?= e(versao_jogo($j)) ?>"><input type="hidden" name="id" value="<?= e($j['id']) ?>"><input type="hidden" name="volta" value="painel.php?aba=jogo&id=<?= e($j['id']) ?>">
       <div class="linha-form">
         <label>Data <input type="date" name="data" value="<?= e($j['data']) ?>"></label>
         <label>Hora <input type="time" name="hora" value="<?= e($j['hora']) ?>"></label>

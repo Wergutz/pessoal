@@ -222,3 +222,5 @@ form label.ft-so { margin: 0; display: inline-flex; align-items: center; gap: 6p
 .ao-vivo { font-size: .65rem; font-weight: 800; color: #fb923c; text-transform: uppercase; letter-spacing: .05em; }
 .tag-vivo { background: #7c2d12; color: #fed7aa; border-color: #9a3412; }
 .historico { background: var(--bg); border: 1px solid var(--linha); border-radius: 8px; padding: 10px; font-size: .78rem; max-height: 360px; overflow: auto; white-space: pre-wrap; color: var(--muted); }
+.placar-grande { font-size: 2rem; font-weight: 800; margin: 4px 0; }
+.acoes form { display: inline; margin: 0; }

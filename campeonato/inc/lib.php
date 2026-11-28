@@ -179,6 +179,30 @@ function descrever_backup(string $arq): string
         ? "$m[3]/$m[2]/$m[1] $m[4]:$m[5]:$m[6]" : basename($arq);
 }
 
+/** Erro de edição simultânea: outra pessoa salvou o mesmo item enquanto você editava. */
+class Conflito extends RuntimeException
+{
+    public function __construct(public array $atual, string $msg = 'Alterado por outra pessoa enquanto você editava.')
+    {
+        parent::__construct($msg);
+    }
+}
+
+/** "Impressão digital" do jogo, para detectar edição simultânea (casa/fora da semi/final são calculados, ficam de fora). */
+function versao_jogo(array $j): string
+{
+    unset($j['casa'], $j['fora']);
+    return md5(json_encode($j));
+}
+
+/** Quem está logado, para o histórico: "Coordenação (Ana)" ou o nome da equipe. */
+function quem_sou(): string
+{
+    $u = usuario();
+    if ($u === 'coord') return 'Coordenação' . (!empty($_SESSION['nome']) ? ' (' . $_SESSION['nome'] . ')' : '');
+    return db()['times'][$u]['nome'] ?? (string)$u;
+}
+
 /** Histórico de alterações (quem fez o quê e quando). */
 function registrar(string $quem, string $oque): void
 {
