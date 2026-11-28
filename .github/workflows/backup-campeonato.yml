@@ -1,0 +1,66 @@
+name: Backup do campeonato (cópia fora do servidor)
+
+# A cada 15 minutos copia os dados do campeonato do servidor, confere se o
+# arquivo está íntegro, CRIPTOGRAFA (o repositório é público) e guarda como
+# artefato por 30 dias.
+#
+# Para abrir um backup baixado (precisa da mesma chave SSH usada no deploy):
+#   openssl enc -d -aes-256-cbc -pbkdf2 -pass file:chave_ssh -in backup.tar.gz.enc | tar xz
+
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: backup-campeonato
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Preparar acesso SSH
+        env:
+          SSH_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+        run: |
+          mkdir -p ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/id_deploy
+          chmod 600 ~/.ssh/id_deploy
+          ssh-keyscan -p 65002 147.93.38.158 >> ~/.ssh/known_hosts 2>/dev/null
+
+      - name: Copiar dados do servidor
+        run: |
+          mkdir dados
+          scp -i ~/.ssh/id_deploy -P 65002 \
+            u278289683@147.93.38.158:domains/eletronicagw.com.br/public_html/campeonato/data/db.json dados/db.json
+          scp -i ~/.ssh/id_deploy -P 65002 \
+            u278289683@147.93.38.158:domains/eletronicagw.com.br/public_html/campeonato/data/historico.log dados/historico.log || true
+
+      - name: Conferir integridade
+        run: |
+          python3 -c "
+          import json
+          d = json.load(open('dados/db.json'))
+          assert d.get('times') and d.get('jogos'), 'arquivo sem equipes/jogos'
+          enc = sum(1 for j in d['jogos'] if j.get('encerrado'))
+          print(f\"OK: {len(d['times'])} equipes, {len(d['jogos'])} jogos, {enc} encerrados\")
+          "
+
+      - name: Criptografar
+        env:
+          SSH_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+        run: |
+          printf '%s\n' "$SSH_KEY" > chave
+          tar czf - -C dados . | openssl enc -aes-256-cbc -pbkdf2 -salt -pass file:chave -out backup.tar.gz.enc
+          rm -f chave ~/.ssh/id_deploy
+          rm -rf dados
+          ls -la backup.tar.gz.enc
+
+      - name: Guardar backup
+        uses: actions/upload-artifact@v4
+        with:
+          name: backup-campeonato-${{ github.run_number }}
+          path: backup.tar.gz.enc
+          retention-days: 30

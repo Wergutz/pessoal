@@ -202,8 +202,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 flash('Configurações salvas.');
                 break;
 
+            case 'restaurar':
+                if (!$coord) throw new RuntimeException('Sem permissão.');
+                $nome = basename((string)($_POST['arquivo'] ?? ''));
+                $arq = BACKUP_DIR . '/' . $nome;
+                if (!preg_match('/^db-[\d-]+\.json$/', $nome) || !in_array($arq, backups(), true)) throw new RuntimeException('Backup não encontrado.');
+                $dados = db_ler_arquivo($arq);
+                if (!$dados) throw new RuntimeException('Este backup está danificado e não pode ser restaurado.');
+                db_update(function (&$db) use ($dados) { $db = $dados; }); // a versão atual vira backup antes
+                flash('Versão de ' . descrever_backup($arq) . ' restaurada. A versão que estava em uso foi guardada nos backups.');
+                $volta = 'painel.php?aba=backup';
+                break;
+
             case 'reiniciar':
                 if (!$coord) throw new RuntimeException('Sem permissão.');
+                if (array_filter(db()['jogos'], fn($j) => $j['encerrado'] || $j['gc'] !== null)) throw new RuntimeException('Bloqueado: já existem resultados lançados. Para voltar a uma versão anterior, use a aba Backups.');
                 if (($_POST['confirmar'] ?? '') !== 'REINICIAR') throw new RuntimeException('Digite REINICIAR para confirmar.');
                 db_update(function (&$db) {
                     $db['jogos'] = gerar_tabela(array_keys($db['times']));
@@ -211,6 +224,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 flash('Tabela reiniciada: todos os resultados foram apagados.');
                 break;
         }
+        $quem = $coord ? 'Coordenação' : (db()['times'][$u]['nome'] ?? $u);
+        $det = match ($acao) {
+            'jogo'  => 'jogo ' . ($_POST['id'] ?? '') . ': placar ' . ($_POST['gc'] ?? '') . ' x ' . ($_POST['gf'] ?? '') . (!empty($_POST['andamento']) ? ' (em andamento)' : ''),
+            'elenco', 'time' => $acao . ' ' . ($_POST['time'] ?? $u),
+            'restaurar' => 'restaurou backup ' . ($_POST['arquivo'] ?? ''),
+            default => $acao,
+        };
+        registrar($quem, $det);
     } catch (RuntimeException $ex) {
         flash($ex->getMessage(), 'erro');
     }
@@ -221,12 +242,35 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 // TELAS
 // ============================================================
 $db = db();
+// download de backup / dados atuais (somente coordenação)
+if ($coord && $aba === 'backup' && isset($_GET['baixar'])) {
+    $b = basename((string)$_GET['baixar']);
+    $arq = $b === 'atual' ? DB_FILE : BACKUP_DIR . '/' . $b;
+    if ($b !== 'atual' && !in_array($arq, backups(), true)) redirect('painel.php?aba=backup');
+    $tr = db_trava(LOCK_SH);
+    $conteudo = (string)file_get_contents($arq);
+    db_destravar($tr);
+    header('Content-Type: application/json; charset=utf-8');
+    header('Content-Disposition: attachment; filename="copa-do-rei-' . ($b === 'atual' ? date('Ymd-His') : preg_replace('/^db-|\.json$/', '', $b)) . '.json"');
+    echo $conteudo;
+    exit;
+}
+
 $abas = $coord
-    ? ['jogos' => 'Jogos e resultados', 'equipes' => 'Equipes', 'config' => 'Configurações', 'senha' => 'Minha senha']
+    ? ['jogos' => 'Jogos e resultados', 'equipes' => 'Equipes', 'backup' => 'Backups', 'config' => 'Configurações', 'senha' => 'Minha senha']
     : ['inicio' => 'Meus jogos', 'elenco' => 'Elenco e camisas', 'senha' => 'Minha senha'];
 
 topo('Painel', 'painel');
+$senhaPadrao = $coord ? password_verify(cfg()['senha_coordenacao'], $db['coord']['senha_hash'])
+                      : password_verify(cfg()['times'][$u]['senha'] ?? '', $db['times'][$u]['senha_hash']);
+$timesPadrao = $coord ? array_keys(array_filter($db['times'], fn($t, $tid) => password_verify(cfg()['times'][$tid]['senha'] ?? '', $t['senha_hash']), ARRAY_FILTER_USE_BOTH)) : [];
 ?>
+<?php if ($senhaPadrao): ?>
+  <div class="aviso aviso-erro">⚠️ <strong>Você está usando a senha inicial</strong>, que é pública (está no GitHub). Qualquer pessoa pode entrar e alterar os dados. <a href="painel.php?aba=senha">Troque agora →</a></div>
+<?php endif; ?>
+<?php if ($timesPadrao): ?>
+  <div class="aviso">🔑 Equipes ainda com a senha inicial: <?= e(nomes_times($db, $timesPadrao)) ?>. Elas só editam o próprio elenco, mas é bom trocar em <a href="painel.php?aba=equipes">Equipes</a>.</div>
+<?php endif; ?>
 <section class="painel-topo">
   <?php if ($coord): ?>
     <h1>🛡️ Coordenação</h1>
@@ -540,6 +584,55 @@ elseif ($aba === 'config' && $coord): ?>
       <label>Digite <code>REINICIAR</code> para confirmar <input name="confirmar" autocomplete="off"></label>
       <button class="btn btn-perigo">Reiniciar</button>
     </form>
+  </section>
+
+<?php
+// ------------------------------------------------------------
+// Tela: backups (coordenação)
+// ------------------------------------------------------------
+elseif ($aba === 'backup' && $coord):
+    $lista = backups();
+    $log = is_file(LOG_FILE) ? array_slice(array_reverse(file(LOG_FILE, FILE_IGNORE_NEW_LINES)), 0, 60) : [];
+?>
+  <section class="card">
+    <h2>💾 Backups</h2>
+    <p>Cada alteração salva vira uma versão guardada no servidor (até <?= BACKUP_MAX ?> versões; a primeira da lista é igual aos dados atuais). Se algo der errado, restaure uma versão anterior — restaurar também cria uma versão nova, então nada se perde.</p>
+    <p><a class="btn" href="painel.php?aba=backup&baixar=atual">⬇️ Baixar dados atuais</a> <span class="muted pequeno">Guarde uma cópia no celular/computador de tempos em tempos.</span></p>
+  </section>
+  <section class="card">
+    <h2>Versões anteriores <span class="muted">(<?= count($lista) ?>)</span></h2>
+    <?php if (!$lista): ?>
+      <p class="muted">Ainda não há backups — o primeiro é criado na próxima alteração salva.</p>
+    <?php else: ?>
+      <div class="tabela-wrap">
+      <table class="tabela compacta">
+        <thead><tr><th class="esq">Salvo em</th><th>Jogos encerrados</th><th></th></tr></thead>
+        <tbody>
+        <?php foreach (array_slice($lista, 0, 40) as $b): $d = db_ler_arquivo($b); $nome = basename($b); ?>
+          <tr>
+            <td class="esq"><?= e(descrever_backup($b)) ?></td>
+            <td><?= $d ? count(array_filter($d['jogos'], fn($j) => $j['encerrado'])) : '<span class="tag">danificado</span>' ?></td>
+            <td class="nowrap">
+              <a class="btn btn-sm btn-sec" href="painel.php?aba=backup&baixar=<?= e($nome) ?>">Baixar</a>
+              <?php if ($d): ?>
+              <form method="post" style="display:inline" onsubmit="return confirm('Restaurar a versão de <?= e(descrever_backup($b)) ?>? A versão atual será guardada como backup.')">
+                <?= csrf_campo() ?><input type="hidden" name="acao" value="restaurar"><input type="hidden" name="arquivo" value="<?= e($nome) ?>"><input type="hidden" name="volta" value="painel.php?aba=backup">
+                <button class="btn btn-sm">Restaurar</button>
+              </form>
+              <?php endif; ?>
+            </td>
+          </tr>
+        <?php endforeach; ?>
+        </tbody>
+      </table>
+      </div>
+    <?php endif; ?>
+  </section>
+  <section class="card">
+    <h2>📝 Histórico de alterações</h2>
+    <?php if (!$log): ?><p class="muted">Nenhuma alteração registrada ainda.</p><?php else: ?>
+      <pre class="historico"><?= e(implode("\n", $log)) ?></pre>
+    <?php endif; ?>
   </section>
 
 <?php else: redirect('painel.php'); endif; ?>

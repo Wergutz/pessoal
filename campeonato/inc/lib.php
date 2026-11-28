@@ -32,58 +32,159 @@ function cfg(): array
 }
 
 // ------------------------------------------------------------
-// Banco de dados (arquivo JSON com trava)
+// Banco de dados (arquivo JSON) — gravação segura + backups
 // ------------------------------------------------------------
-function db_load(): array
+const BACKUP_DIR  = __DIR__ . '/../data/backups';
+const LOCK_FILE   = __DIR__ . '/../data/db.lock';
+const LOG_FILE    = __DIR__ . '/../data/historico.log';
+const BACKUP_MAX  = 500;   // versões guardadas no servidor
+
+/** Trava global (compartilhada para leitura, exclusiva para escrita). */
+function db_trava(int $modo)
 {
-    if (!file_exists(DB_FILE)) {
-        db_save(db_inicial());
-    }
-    $fp = fopen(DB_FILE, 'r');
-    flock($fp, LOCK_SH);
-    $json = stream_get_contents($fp);
+    $dir = dirname(DB_FILE);
+    if (!is_dir($dir)) mkdir($dir, 0775, true);
+    $fp = fopen(LOCK_FILE, 'c');
+    flock($fp, $modo);
+    return $fp;
+}
+
+function db_destravar($fp): void
+{
     flock($fp, LOCK_UN);
     fclose($fp);
-    $db = json_decode($json ?: '', true);
-    if (!is_array($db)) {
-        die('Erro ao ler data/db.json');
+}
+
+/** Banco válido = array com equipes e jogos. */
+function db_valido($db): bool
+{
+    return is_array($db) && !empty($db['times']) && is_array($db['times']) && !empty($db['jogos']) && is_array($db['jogos']);
+}
+
+function db_ler_arquivo(string $arq): ?array
+{
+    if (!is_file($arq)) return null;
+    $db = json_decode((string)file_get_contents($arq), true);
+    return db_valido($db) ? $db : null;
+}
+
+/** Lista de backups (mais recente primeiro). */
+function backups(): array
+{
+    $l = glob(BACKUP_DIR . '/db-*.json') ?: [];
+    rsort($l);
+    return $l;
+}
+
+/** Último backup válido (para recuperar um banco perdido ou corrompido). */
+function db_ultimo_backup(): ?array
+{
+    foreach (backups() as $b) {
+        if ($db = db_ler_arquivo($b)) return $db;
     }
+    return null;
+}
+
+function backup_nome(): string
+{
+    $t = microtime(true);
+    do {
+        $n = BACKUP_DIR . '/db-' . date('Ymd-His', (int)$t) . '-' . sprintf('%03d', (int)(($t - floor($t)) * 1000)) . '.json';
+        $t += 0.001;
+    } while (file_exists($n));
+    return $n;
+}
+
+/** Grava de forma atômica: arquivo temporário + rename. Guarda a versão anterior como backup. */
+function db_gravar(array $db): void
+{
+    if (!db_valido($db)) throw new RuntimeException('Gravação recusada: dados inválidos (nada foi alterado).');
+    $json = json_encode($db, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    if ($json === false) throw new RuntimeException('Gravação recusada: erro ao gerar os dados (nada foi alterado).');
+
+    if (!is_dir(BACKUP_DIR)) mkdir(BACKUP_DIR, 0775, true);
+    // primeira gravação com backups: guarda também a versão que já existia
+    if (!backups() && is_file(DB_FILE) && db_ler_arquivo(DB_FILE)) @copy(DB_FILE, backup_nome());
+
+    $tmp = DB_FILE . '.tmp-' . bin2hex(random_bytes(4));
+    if (file_put_contents($tmp, $json) !== strlen($json)) {
+        @unlink($tmp);
+        throw new RuntimeException('Falha ao gravar no disco (nada foi alterado).');
+    }
+    if (function_exists('fsync')) { $h = fopen($tmp, 'r'); @fsync($h); fclose($h); }
+    if (!rename($tmp, DB_FILE)) {
+        @unlink($tmp);
+        throw new RuntimeException('Falha ao gravar no disco (nada foi alterado).');
+    }
+
+    // cada versão gravada vira um backup (o mais recente é sempre igual aos dados atuais)
+    @copy(DB_FILE, backup_nome());
+
+    // mantém só as últimas BACKUP_MAX versões
+    $todos = backups();
+    foreach (array_slice($todos, BACKUP_MAX) as $velho) @unlink($velho);
+}
+
+function db_load(): array
+{
+    $tr = db_trava(LOCK_SH);
+    $db = db_ler_arquivo(DB_FILE);
+    db_destravar($tr);
+    if ($db) return $db;
+
+    // arquivo ausente ou corrompido: recupera do último backup; só cria do zero se não houver nenhum
+    $tr = db_trava(LOCK_EX);
+    $db = db_ler_arquivo(DB_FILE);
+    if (!$db) {
+        $existia = is_file(DB_FILE);
+        if (!is_dir(BACKUP_DIR)) mkdir(BACKUP_DIR, 0775, true);
+        if ($existia) @copy(DB_FILE, BACKUP_DIR . '/corrompido-' . date('Ymd-His') . '.json');
+        $bk = db_ultimo_backup();
+        $db = $bk ?? db_inicial();
+        $tmp = DB_FILE . '.tmp-' . bin2hex(random_bytes(4));
+        file_put_contents($tmp, json_encode($db, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+        rename($tmp, DB_FILE);
+        registrar('sistema', $bk ? 'ATENÇÃO: dados atuais ' . ($existia ? 'danificados' : 'ausentes') . ' — recuperados do último backup'
+                                 : ($existia ? 'ATENÇÃO: dados danificados e sem backup — banco recriado' : 'banco criado'));
+    }
+    db_destravar($tr);
     return $db;
 }
 
 function db_save(array $db): void
 {
-    $dir = dirname(DB_FILE);
-    if (!is_dir($dir)) {
-        mkdir($dir, 0775, true);
-    }
-    $fp = fopen(DB_FILE, 'c+');
-    flock($fp, LOCK_EX);
-    ftruncate($fp, 0);
-    rewind($fp);
-    fwrite($fp, json_encode($db, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
-    fflush($fp);
-    flock($fp, LOCK_UN);
-    fclose($fp);
+    $tr = db_trava(LOCK_EX);
+    try { db_gravar($db); } finally { db_destravar($tr); }
 }
 
-/** Atualiza o banco de forma atômica: lê, aplica $fn e grava. */
+/** Lê, aplica $fn e grava — tudo sob trava exclusiva. Se algo falhar, nada é gravado. */
 function db_update(callable $fn): void
 {
-    $dir = dirname(DB_FILE);
-    if (!file_exists(DB_FILE)) {
-        db_load();
+    db_load(); // garante que o arquivo existe e é válido
+    $tr = db_trava(LOCK_EX);
+    try {
+        $db = db_ler_arquivo(DB_FILE);
+        if (!$db) throw new RuntimeException('Não foi possível ler os dados atuais (nada foi alterado). Tente de novo.');
+        $fn($db);
+        db_gravar($db);
+    } finally {
+        db_destravar($tr);
     }
-    $fp = fopen(DB_FILE, 'c+');
-    flock($fp, LOCK_EX);
-    $db = json_decode(stream_get_contents($fp) ?: '', true);
-    $fn($db);
-    ftruncate($fp, 0);
-    rewind($fp);
-    fwrite($fp, json_encode($db, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
-    fflush($fp);
-    flock($fp, LOCK_UN);
-    fclose($fp);
+}
+
+/** "28/11/2026 15:42:10" a partir do nome do arquivo de backup. */
+function descrever_backup(string $arq): string
+{
+    return preg_match('/db-(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})/', basename($arq), $m)
+        ? "$m[3]/$m[2]/$m[1] $m[4]:$m[5]:$m[6]" : basename($arq);
+}
+
+/** Histórico de alterações (quem fez o quê e quando). */
+function registrar(string $quem, string $oque): void
+{
+    $dir = dirname(LOG_FILE);
+    if (!is_dir($dir)) @mkdir($dir, 0775, true);
+    @file_put_contents(LOG_FILE, date('d/m/Y H:i:s') . ' | ' . $quem . ' | ' . str_replace(["\n", "\r"], ' ', $oque) . "\n", FILE_APPEND | LOCK_EX);
 }
 
 function db_inicial(): array

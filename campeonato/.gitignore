@@ -2,3 +2,7 @@ data/db.json
 uploads/*
 !uploads/.htaccess
 data/sessoes/
+data/backups/
+data/historico.log
+data/db.lock
+data/db.json.tmp-*
