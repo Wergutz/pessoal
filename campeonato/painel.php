@@ -207,7 +207,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 elseif ($gc !== null) $msg .= ': placar parcial ' . $gc . ' x ' . $gf . ' (em andamento, ainda não conta na classificação).';
                 else $msg .= ' (sem placar).';
                 flash($msg . ($falta ? ' Atenção: informe o goleiro dos dois times (conta para o troféu de goleiro menos vazado).' : ''), $falta ? 'erro' : 'ok');
-                $volta = 'painel.php?aba=jogos';
+                // parcial (em andamento): continua na página do jogo; encerrado: volta para a lista
+                $volta = $enc ? 'painel.php?aba=jogos' : 'painel.php?aba=jogo&id=' . rawurlencode($id);
                 break;
 
             // ---------------- Dados da equipe (coordenação) ----------------
