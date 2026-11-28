@@ -43,6 +43,12 @@ return [
         'bitcoin'   => ['nome' => 'Bitcoin',          'sigla' => 'BTC', 'cor1' => '#f2e600', 'cor2' => '#111111', 'escudo' => 'assets/escudos/bitcoin.png',   'senha' => 'bitcoin2026'],
     ],
 
+    // Correções de elenco aplicadas uma única vez no servidor (cada uma com um id novo).
+    // Troca o nome do jogador com aquele número de camisa no time.
+    'correcoes' => [
+        ['id' => 'c1', 'time' => 'redsocks', 'numero' => '9', 'nome' => 'Tafarel Rodrigues'],
+    ],
+
     // Elencos oficiais (escalações da Copa do Rei VIII), na ordem da lista.
     // A posição na lista (1, 2, 3...) é o número da camisa.
     // São importados uma única vez para as equipes que ainda não têm jogadores cadastrados.
@@ -93,7 +99,7 @@ return [
             'Jonathan Carvalho de Barros',
             'Robson Rodrigues Soares',
             'Gabriel Roesler Morais',
-            'Karam Bakri Qedan',
+            'Tafarel Rodrigues',
             'Felipe Todeschini Tonelo',
         ],
         'bitcoin' => [

@@ -400,6 +400,11 @@ function db(): array
             importar_elencos();
             $db = db_load();
         }
+        $pendentes = array_diff(array_column(cfg()['correcoes'] ?? [], 'id'), $db['correcoes_aplicadas'] ?? []);
+        if ($pendentes) {
+            aplicar_correcoes();
+            $db = db_load();
+        }
         if (($db['tabela_versao'] ?? 1) < (cfg()['tabela_versao'] ?? 1)) {
             migrar_tabela();
             $db = db_load();
@@ -407,6 +412,27 @@ function db(): array
         $db = resolver_mata_mata($db);
     }
     return $db;
+}
+
+/** Aplica (uma vez cada) as correções de elenco do config.php: renomeia o jogador pelo número da camisa. */
+function aplicar_correcoes(): void
+{
+    db_update(function (&$db) {
+        $feitas = $db['correcoes_aplicadas'] ?? [];
+        foreach (cfg()['correcoes'] ?? [] as $c) {
+            if (in_array($c['id'], $feitas, true) || !isset($db['times'][$c['time']])) continue;
+            $achou = false;
+            foreach ($db['times'][$c['time']]['jogadores'] as &$p) {
+                if ((string)($p['numero'] ?? '') === (string)$c['numero']) { $p['nome'] = $c['nome']; $achou = true; break; }
+            }
+            unset($p);
+            if (!$achou) {
+                $db['times'][$c['time']]['jogadores'][] = ['id' => 'p' . ($db['seq']++), 'nome' => $c['nome'], 'numero' => (string)$c['numero'], 'posicao' => ''];
+            }
+            $feitas[] = $c['id'];
+        }
+        $db['correcoes_aplicadas'] = $feitas;
+    });
 }
 
 /**
