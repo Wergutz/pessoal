@@ -10,8 +10,8 @@ PHP 8+ puro, sem banco de dados (os dados ficam em `data/db.json`, criado no pri
 - `painel.php` — painel (equipe: jogos, elenco, senha · coordenação: resultados, datas/local, goleadores, equipes, escudos, senhas, configurações)
 
 ## Regulamento implementado
-- 5 equipes, turno único todos contra todos (5 rodadas, 2 jogos por rodada, 1 equipe folga)
-- Vitória 3, empate 1. Desempate: pontos, vitórias, saldo, gols pró, confronto direto
+- 5 equipes, turno único todos contra todos, na ordem oficial de `config.php` (7 rodadas, Quadras 1 e 2; Jogo 11 = Semi, Jogo 12 = Final)
+- Vitória 3, empate 1. Desempate: saldo de gols, gols marcados, menos cartões amarelos
 - 1º colocado vai direto à Final; 2º x 3º jogam a Semifinal (empate → pênaltis)
 - Semifinal e Final são preenchidas automaticamente quando a fase de classificação termina
 

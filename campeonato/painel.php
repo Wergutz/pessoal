@@ -131,6 +131,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         $j['data']  = preg_match('/^\d{4}-\d{2}-\d{2}$/', $_POST['data'] ?? '') ? $_POST['data'] : '';
                         $j['hora']  = preg_match('/^\d{2}:\d{2}$/', $_POST['hora'] ?? '') ? $_POST['hora'] : '';
                         $j['local'] = mb_substr(trim($_POST['local'] ?? ''), 0, 80);
+                        $j['quadra'] = in_array($_POST['quadra'] ?? '', ['1', '2'], true) ? $_POST['quadra'] : '';
                         $j['obs']   = mb_substr(trim($_POST['obs'] ?? ''), 0, 200);
                         $j['gc'] = $gc; $j['gf'] = $gf; $j['pc'] = $pc; $j['pf'] = $pf;
                         $j['encerrado'] = $enc;
@@ -326,12 +327,13 @@ elseif ($aba === 'jogos' && $coord): ?>
     </div>
     <div class="tabela-wrap">
     <table class="tabela lista-jogos">
-      <thead><tr><th>Jogo</th><th class="esq">Fase</th><th class="esq">Data</th><th class="dir">Mandante</th><th>Placar</th><th class="esq">Visitante</th><th>Status</th><th></th></tr></thead>
+      <thead><tr><th>Jogo</th><th class="esq">Fase</th><th>Quadra</th><th class="esq">Data</th><th class="dir">Mandante</th><th>Placar</th><th class="esq">Visitante</th><th>Status</th><th></th></tr></thead>
       <tbody>
       <?php foreach ($db['jogos'] as $j): ?>
         <tr>
           <td><?= e($j['id']) ?></td>
           <td class="esq"><?= e(nome_fase($j)) ?></td>
+          <td><?= e($j['quadra'] ?? '') ?: '—' ?></td>
           <td class="esq"><?= data_br($j['data']) ?> <?= e($j['hora']) ?></td>
           <td class="dir"><?= e(nome_time($db, $j['casa'], rotulo_vaga($j, 'casa'))) ?></td>
           <td class="nowrap"><?= placar($j) ?></td>
@@ -365,6 +367,7 @@ elseif ($aba === 'jogo' && $coord):
       <div class="linha-form">
         <label>Data <input type="date" name="data" value="<?= e($j['data']) ?>"></label>
         <label>Hora <input type="time" name="hora" value="<?= e($j['hora']) ?>"></label>
+        <label>Quadra <select name="quadra"><option value="">—</option><?php foreach (['1', '2'] as $q): ?><option value="<?= $q ?>" <?= ($j['quadra'] ?? '') === $q ? 'selected' : '' ?>>Quadra <?= $q ?></option><?php endforeach; ?></select></label>
         <label class="flex2">Local <input name="local" value="<?= e($j['local']) ?>" maxlength="80"></label>
       </div>
       <?php if ($definido): ?>

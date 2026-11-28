@@ -101,6 +101,7 @@ function db_inicial(): array
         'times' => $times,
         'jogos' => gerar_tabela(array_keys($times)),
         'seq'   => 1,
+        'tabela_versao' => cfg()['tabela_versao'] ?? 1,
     ];
 }
 
@@ -111,6 +112,24 @@ function db_inicial(): array
  */
 function gerar_tabela(array $ids): array
 {
+    // tabela oficial definida no config.php
+    if (!empty(cfg()['tabela'])) {
+        $jogos = [];
+        $num = 1;
+        foreach (cfg()['tabela'] as [$rodada, $quadra, $casa, $fora]) {
+            $j = novo_jogo('J' . $num++, 'grupo', (int)$rodada, $casa, $fora);
+            $j['quadra'] = (string)$quadra;
+            $j['data'] = cfg()['data_jogos'] ?? '';
+            $jogos[] = $j;
+        }
+        foreach (['semi', 'final'] as $fase) {
+            $j = novo_jogo('J' . $num++, $fase, null, null, null);
+            $j['data'] = cfg()['data_jogos'] ?? '';
+            $jogos[] = $j;
+        }
+        return $jogos;
+    }
+    // sem tabela oficial: todos contra todos pelo método do círculo
     $lista = $ids;
     if (count($lista) % 2) {
         $lista[] = null; // folga
@@ -147,7 +166,7 @@ function novo_jogo(string $id, string $fase, ?int $rodada, ?string $casa, ?strin
     return [
         'id' => $id, 'fase' => $fase, 'rodada' => $rodada,
         'casa' => $casa, 'fora' => $fora,
-        'data' => '', 'hora' => '', 'local' => '',
+        'data' => '', 'hora' => '', 'local' => '', 'quadra' => '',
         'gc' => null, 'gf' => null,       // gols casa / fora
         'pc' => null, 'pf' => null,       // pênaltis (só mata-mata)
         'encerrado' => false,
@@ -164,9 +183,13 @@ function classificacao(array $db): array
     $c = cfg();
     $tab = [];
     foreach ($db['times'] as $id => $t) {
-        $tab[$id] = ['id' => $id, 'J' => 0, 'V' => 0, 'E' => 0, 'D' => 0, 'GP' => 0, 'GC' => 0, 'SG' => 0, 'P' => 0, 'forma' => []];
+        $tab[$id] = ['id' => $id, 'J' => 0, 'V' => 0, 'E' => 0, 'D' => 0, 'GP' => 0, 'GC' => 0, 'SG' => 0, 'P' => 0, 'CA' => 0, 'forma' => []];
     }
-    $h2h = []; // pontos em confronto direto
+    // jogador -> time (para somar cartões amarelos do time)
+    $timeDe = [];
+    foreach ($db['times'] as $id => $t) {
+        foreach ($t['jogadores'] as $p) $timeDe[$p['id']] = $id;
+    }
     foreach ($db['jogos'] as $j) {
         if ($j['fase'] !== 'grupo' || !$j['encerrado']) {
             continue;
@@ -175,6 +198,9 @@ function classificacao(array $db): array
         $b = $j['fora'];
         $ga = (int)$j['gc'];
         $gb = (int)$j['gf'];
+        foreach ($j['cartoes'] ?? [] as $pid => $ct) {
+            if (isset($timeDe[$pid], $tab[$timeDe[$pid]])) $tab[$timeDe[$pid]]['CA'] += (int)$ct['a'];
+        }
         foreach ([[$a, $ga, $gb, $b], [$b, $gb, $ga, $a]] as [$t, $pro, $contra, $adv]) {
             $tab[$t]['J']++;
             $tab[$t]['GP'] += $pro;
@@ -193,7 +219,6 @@ function classificacao(array $db): array
                 $tab[$t]['forma'][] = 'D';
             }
             $tab[$t]['P'] += $pts;
-            $h2h[$t][$adv] = ($h2h[$t][$adv] ?? 0) + $pts;
         }
     }
     foreach ($tab as &$l) {
@@ -202,17 +227,12 @@ function classificacao(array $db): array
     unset($l);
 
     $nomes = array_map(fn($t) => $t['nome'], $db['times']);
-    usort($tab, function ($x, $y) use ($h2h, $nomes) {
-        foreach (['P', 'V', 'SG', 'GP'] as $k) {
-            if ($x[$k] !== $y[$k]) {
-                return $y[$k] <=> $x[$k];
-            }
+    // Desempate (regulamento Copa do Rei): pontos, saldo de gols, gols marcados, menos cartões amarelos
+    usort($tab, function ($x, $y) use ($nomes) {
+        foreach (['P', 'SG', 'GP'] as $k) {
+            if ($x[$k] !== $y[$k]) return $y[$k] <=> $x[$k];
         }
-        $hx = $h2h[$x['id']][$y['id']] ?? 0;
-        $hy = $h2h[$y['id']][$x['id']] ?? 0;
-        if ($hx !== $hy) {
-            return $hy <=> $hx;
-        }
+        if ($x['CA'] !== $y['CA']) return $x['CA'] <=> $y['CA'];
         return strcmp($nomes[$x['id']], $nomes[$y['id']]);
     });
     return $tab;
@@ -272,6 +292,12 @@ function rotulo_vaga(array $j, string $lado): string
     return 'A definir';
 }
 
+/** "Jogo 4" a partir do id "J4". */
+function rotulo_jogo(array $j): string
+{
+    return preg_match('/^J(\d+)$/', $j['id'], $m) ? 'Jogo ' . $m[1] : $j['id'];
+}
+
 function nome_fase(array $j): string
 {
     return match ($j['fase']) {
@@ -318,9 +344,53 @@ function db(): array
             importar_elencos();
             $db = db_load();
         }
+        if (($db['tabela_versao'] ?? 1) < (cfg()['tabela_versao'] ?? 1)) {
+            migrar_tabela();
+            $db = db_load();
+        }
         $db = resolver_mata_mata($db);
     }
     return $db;
+}
+
+/**
+ * Aplica a tabela oficial do config.php ao banco existente.
+ * Dados já lançados (placar, gols, cartões, faltas, data, local...) são levados
+ * para o novo jogo com o mesmo confronto; se o mando inverteu, os lados são trocados.
+ */
+function migrar_tabela(): void
+{
+    db_update(function (&$db) {
+        $alvo = cfg()['tabela_versao'] ?? 1;
+        if (($db['tabela_versao'] ?? 1) >= $alvo) return;
+        $novos = gerar_tabela(array_keys($db['times']));
+        $antigos = $db['jogos'];
+        foreach ($novos as &$n) {
+            foreach ($antigos as $k => $o) {
+                $mesmo = $n['fase'] === 'grupo'
+                    ? ($o['fase'] === 'grupo' && [$o['casa'], $o['fora']] == [$n['casa'], $n['fora']])
+                    : $o['fase'] === $n['fase'];
+                $inv = $n['fase'] === 'grupo' && $o['fase'] === 'grupo' && [$o['casa'], $o['fora']] == [$n['fora'], $n['casa']];
+                if (!$mesmo && !$inv) continue;
+                foreach (['hora', 'local', 'encerrado', 'gols', 'obs', 'cartoes', 'pc', 'pf'] as $c) {
+                    if (array_key_exists($c, $o)) $n[$c] = $o[$c];
+                }
+                if (!empty($o['data'])) $n['data'] = $o['data'];
+                if (!empty($o['quadra'])) $n['quadra'] = $o['quadra'];
+                $n['gc'] = $inv ? $o['gf'] : $o['gc'];
+                $n['gf'] = $inv ? $o['gc'] : $o['gf'];
+                if ($inv) { $n['pc'] = $o['pf'] ?? null; $n['pf'] = $o['pc'] ?? null; }
+                if (isset($o['faltas'])) {
+                    $n['faltas'] = $inv ? ['casa' => $o['faltas']['fora'] ?? [], 'fora' => $o['faltas']['casa'] ?? []] : $o['faltas'];
+                }
+                unset($antigos[$k]);
+                break;
+            }
+        }
+        unset($n);
+        $db['jogos'] = $novos;
+        $db['tabela_versao'] = $alvo;
+    });
 }
 
 /** Importa (uma vez) os elencos do config.php para equipes ainda sem jogadores, e as camisas. */
@@ -474,6 +544,23 @@ function nome_jogador(array $p): string
 {
     $n = (string)($p['numero'] ?? '');
     return ($n !== '' ? '<span class="num-camisa">' . e($n) . '</span> ' : '') . e($p['nome']);
+}
+
+/** Equipes que folgam em cada rodada: [rodada => [ids]]. */
+function folgas(array $db): array
+{
+    $f = [];
+    foreach ($db['jogos'] as $j) {
+        if ($j['fase'] !== 'grupo') continue;
+        $f[$j['rodada']] ??= array_keys($db['times']);
+        $f[$j['rodada']] = array_values(array_diff($f[$j['rodada']], [$j['casa'], $j['fora']]));
+    }
+    return $f;
+}
+
+function nomes_times(array $db, array $ids): string
+{
+    return implode(', ', array_map(fn($i) => nome_time($db, $i), $ids));
 }
 
 function nome_time(array $db, ?string $tid, string $padrao = 'A definir'): string

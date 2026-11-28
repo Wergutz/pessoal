@@ -13,12 +13,7 @@ foreach ($db['jogos'] as $j) {
 }
 
 // quem folga em cada rodada
-$folgas = [];
-foreach ($db['jogos'] as $j) {
-    if ($j['fase'] !== 'grupo') continue;
-    $folgas[$j['rodada']] ??= array_keys($db['times']);
-    $folgas[$j['rodada']] = array_diff($folgas[$j['rodada']], [$j['casa'], $j['fora']]);
-}
+$folgas = folgas($db);
 
 topo('Jogos', 'jogos');
 ?>
@@ -39,8 +34,8 @@ topo('Jogos', 'jogos');
     <?php
       $r = $lista[0]['rodada'];
       if ($r && !$filtro && !empty($folgas[$r])):
-          $f = reset($folgas[$r]); ?>
-      <p class="muted pequeno">Folga: <?= e(nome_time($db, $f)) ?></p>
+          ?>
+      <p class="muted pequeno">Folga: <?= e(nomes_times($db, $folgas[$r])) ?></p>
     <?php endif; ?>
   </section>
 <?php endforeach; ?>

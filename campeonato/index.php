@@ -49,7 +49,7 @@ topo('Classificação', 'index');
     <span><i class="leg leg-1"></i> Classificado direto para a Final</span>
     <span><i class="leg leg-23"></i> Disputam a Semifinal</span>
   </div>
-  <p class="muted pequeno">Critérios de desempate: pontos, vitórias, saldo de gols, gols pró, confronto direto.</p>
+  <p class="muted pequeno">Empate em pontos? Desempate nesta ordem: 1) saldo de gols · 2) gols marcados · 3) menos cartões amarelos.</p>
 </section>
 
 <section class="card">

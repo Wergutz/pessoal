@@ -214,3 +214,4 @@ form label.ft-so { margin: 0; display: inline-flex; align-items: center; gap: 6p
 .nav-times .voltar { font-weight: 700; padding: 6px 12px; border: 1px solid var(--amarelo); border-radius: 999px; }
 .nav-times .voltar:hover { background: var(--amarelo); color: #000; text-decoration: none; }
 @media (max-width: 600px) { .nav-times .chip-nome { display: none; } .nav-times .chip { padding: 5px 8px; } .nav-times .chip .escudo { width: 28px; height: 28px; } }
+.jogo-info .quadra { font-weight: 700; color: var(--txt); background: var(--linha); padding: 1px 8px; border-radius: 999px; }

@@ -87,6 +87,8 @@ $q = fn(array $p) => 'imprimir.php?' . http_build_query(array_filter(['time' => 
   .vaga { font-style: italic; font-weight: normal; color: #555; }
   .destaque { background: #fff7d1; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .folga { font-size: 9.5px; color: #555; padding: 3px 6px; }
+  h3 { display: flex; justify-content: space-between; align-items: baseline; }
+  .folga-h { font-size: 9px; font-weight: normal; text-transform: none; letter-spacing: 0; opacity: .85; }
   .folga-time { font-size: 11px; font-style: italic; padding: 7px 6px; border-bottom: 1px solid #bbb; }
   .classif th { font-size: 9px; text-transform: uppercase; color: #444; text-align: center; border-bottom: 2px solid #000; }
   .classif td { text-align: center; padding-top: 3px; padding-bottom: 3px; }
@@ -146,29 +148,27 @@ $q = fn(array $p) => 'imprimir.php?' . http_build_query(array_filter(['time' => 
       <?php endforeach; ?>
       </tbody>
     </table>
-    <div class="regra">1º colocado vai direto para a Final · 2º x 3º disputam a Semifinal · Desempate: pontos, vitórias, saldo, gols pró, confronto direto.</div>
+    <div class="regra">1º colocado vai direto para a Final · 2º x 3º disputam a Semifinal · Desempate: saldo de gols, gols marcados, menos cartões amarelos.</div>
   <?php endif; ?>
 
   <?php foreach ($grupos as $nome => $lista): $mata = $nome === 'Fase final'; $r = $rodadaDe[$nome]; ?>
-    <h3 class="<?= $mata ? 'mata' : '' ?>"><?= e($nome) ?></h3>
+    <h3 class="<?= $mata ? 'mata' : '' ?>"><?= e($nome) ?><?php if ($r && !$filtro && !empty($folgas[$r])): ?><span class="folga-h">Folga: <?= e(nomes_times($db, $folgas[$r])) ?></span><?php endif; ?></h3>
     <table class="jogos">
-      <colgroup><col style="width:46px"><col style="width:72px"><col style="width:44px"><col><col style="width:78px"><col><col style="width:112px"></colgroup>
+      <colgroup><col style="width:58px"><col style="width:72px"><col style="width:44px"><col><col style="width:78px"><col><col style="width:112px"></colgroup>
       <?php foreach ($lista as $j): ?>
         <tr>
-          <td class="c-id"><?= e($j['id']) ?></td>
+          <td class="c-id"><?= e(rotulo_jogo($j)) ?></td>
           <td class="c-data"><?= data_curta($j) ?></td>
           <td class="c-hora"><?= $j['hora'] !== '' ? e($j['hora']) : '' ?></td>
           <td class="c-casa"><span class="t"><?= escudo($db, $j['casa'], 'xs') ?> <?= $j['casa'] ? e(nome_time($db, $j['casa'])) : '<span class="vaga">' . e(rotulo_vaga($j, 'casa')) . '</span>' ?></span></td>
           <td class="c-placar"><?= placar_txt($j) ?></td>
           <td class="c-fora"><span class="t"><?= escudo($db, $j['fora'], 'xs') ?> <?= $j['fora'] ? e(nome_time($db, $j['fora'])) : '<span class="vaga">' . e(rotulo_vaga($j, 'fora')) . '</span>' ?></span></td>
-          <td class="c-local"><?= e($j['local']) ?></td>
+          <td class="c-local"><?= !empty($j['quadra']) ? '<b>Quadra ' . e($j['quadra']) . '</b>' : '' ?><?= $j['local'] !== '' ? (!empty($j['quadra']) ? '<br>' : '') . e($j['local']) : '' ?></td>
         </tr>
       <?php endforeach; ?>
     </table>
     <?php if (!$lista): ?>
       <div class="folga folga-time">Folga — <?= e(nome_time($db, $filtro)) ?> não joga nesta rodada.</div>
-    <?php elseif ($r && !$filtro && !empty($folgas[$r])): $f = reset($folgas[$r]); ?>
-      <div class="folga">Folga: <?= e(nome_time($db, $f)) ?></div>
     <?php endif; ?>
   <?php endforeach; ?>
 </div>

@@ -16,6 +16,23 @@ return [
     'pontos_vitoria' => 3,
     'pontos_empate'  => 1,
 
+    // Tabela oficial (Copa do Rei VIII — 28/11/2026). Ordem dos jogos:
+    // [rodada, quadra, mandante, visitante]. Jogo 11 = Semifinal (2º x 3º), Jogo 12 = Final (1º x vencedor da semi).
+    'data_jogos'     => '2026-11-28',
+    'tabela_versao'  => 2,   // aumente para reaplicar a tabela abaixo no servidor (resultados lançados são mantidos)
+    'tabela' => [
+        [1, 1, 'redsocks', 'caes'],
+        [1, 2, 'laranja',  'patricios'],
+        [2, 1, 'redsocks', 'bitcoin'],
+        [3, 1, 'caes',     'laranja'],
+        [3, 2, 'bitcoin',  'patricios'],
+        [4, 2, 'redsocks', 'laranja'],
+        [5, 1, 'redsocks', 'patricios'],
+        [5, 2, 'caes',     'bitcoin'],
+        [6, 1, 'bitcoin',  'laranja'],
+        [7, 1, 'caes',     'patricios'],
+    ],
+
     // 5 equipes. Senha inicial de cada time
     // (TROQUE no primeiro acesso!)
     'times' => [

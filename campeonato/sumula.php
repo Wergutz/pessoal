@@ -149,15 +149,15 @@ function bloco_time(array $db, array $j, string $lado): void
     <?php if ($lg = logo_url($db, true)): ?><img class="logo" src="<?= e($lg) ?>" alt=""><?php endif; ?>
     <div class="cab-txt">
       <h1><?= e($db['nome']) ?></h1>
-      <h2>Súmula de jogo · <?= e(nome_fase($j)) ?></h2>
+      <h2>Súmula · <?= e(rotulo_jogo($j)) ?> · <?= e(nome_fase($j)) ?></h2>
     </div>
-    <div class="num"><?= e($j['id']) ?></div>
+    <div class="num"><?= e(rotulo_jogo($j)) ?></div>
   </div>
 
   <div class="info">
     <div><b>Data</b><?= data_extenso($j['data']) ?></div>
     <div><b>Horário</b><?= $j['hora'] !== '' ? e($j['hora']) : '____:____' ?></div>
-    <div><b>Local</b><?= $j['local'] !== '' ? e($j['local']) : '&nbsp;' ?></div>
+    <div><b>Quadra / Local</b><?= !empty($j['quadra']) ? '<strong>Quadra ' . e($j['quadra']) . '</strong>' . ($j['local'] !== '' ? ' · ' : '') : '' ?><?= $j['local'] !== '' ? e($j['local']) : '&nbsp;' ?></div>
     <div><b>Início</b>____:____</div>
     <div><b>Término</b>____:____</div>
     <div><b>Árbitro</b>&nbsp;</div>

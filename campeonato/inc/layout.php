@@ -16,7 +16,7 @@ function topo(string $titulo, string $ativo = ''): void
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title><?= e($titulo) ?> · <?= e($db['nome']) ?></title>
-<link rel="stylesheet" href="assets/style.css?v=11">
+<link rel="stylesheet" href="assets/style.css?v=12">
 </head>
 <body>
 <header class="topo">
@@ -67,12 +67,13 @@ function card_jogo(array $db, array $j, ?string $destaque = null): void
     ?>
     <div class="<?= $cls ?>">
       <div class="jogo-info">
-        <span class="fase"><?= e(nome_fase($j)) ?></span>
+        <span class="fase"><?= e(rotulo_jogo($j)) ?> · <?= e(nome_fase($j)) ?></span>
         <?php if ($j['data'] || $j['hora']): ?>
           <span><?= data_br($j['data']) ?> <?= e($j['hora']) ?></span>
         <?php else: ?>
           <span class="muted">Data a definir</span>
         <?php endif; ?>
+        <?php if (!empty($j['quadra'])): ?><span class="quadra">Quadra <?= e($j['quadra']) ?></span><?php endif; ?>
         <?php if ($j['local']): ?><span class="muted">📍 <?= e($j['local']) ?></span><?php endif; ?>
         <?php if ($res): ?><span class="forma forma-<?= $res ?>"><?= $res ?></span><?php endif; ?>
       </div>
