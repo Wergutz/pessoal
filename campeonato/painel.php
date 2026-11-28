@@ -60,6 +60,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         $lista[] = ['id' => 'p' . ($db['seq']++), 'nome' => mb_substr($partes[0], 0, 60),
                             'numero' => $num, 'posicao' => mb_substr($partes[1] ?? '', 0, 20)];
                     }
+                    $vistos = [];
+                    foreach ($lista as $p) {
+                        if ($p['numero'] === '') continue;
+                        if (isset($vistos[$p['numero']])) throw new RuntimeException('Camisa ' . $p['numero'] . ' repetida: ' . $vistos[$p['numero']] . ' e ' . $p['nome'] . '.');
+                        $vistos[$p['numero']] = $p['nome'];
+                    }
                     $db['times'][$tid]['jogadores'] = $lista;
                 });
                 flash('Elenco salvo.');

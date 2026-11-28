@@ -16,7 +16,7 @@ function topo(string $titulo, string $ativo = ''): void
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title><?= e($titulo) ?> · <?= e($db['nome']) ?></title>
-<link rel="stylesheet" href="assets/style.css?v=7">
+<link rel="stylesheet" href="assets/style.css?v=8">
 </head>
 <body>
 <header class="topo">
@@ -109,7 +109,7 @@ function lista_gols(array $db, array $j): string
         foreach ($db['times'][$tid]['jogadores'] as $p) {
             $q = (int)($j['gols'][$p['id']] ?? 0);
             if ($q > 0) {
-                $porTime[$tid][] = e($p['nome']) . ($q > 1 ? " ($q)" : '');
+                $porTime[$tid][] = nome_jogador($p) . ($q > 1 ? " ($q)" : '');
             }
         }
     }
@@ -128,7 +128,7 @@ function lista_cartoes(array $db, array $j): string
             $c = $j['cartoes'][$p['id']] ?? null;
             if (!$c) continue;
             $ic = str_repeat('<i class="cartao cartao-a"></i>', (int)$c['a']) . ($c['v'] ? '<i class="cartao cartao-v"></i>' : '');
-            $itens[] = $ic . e($p['nome']);
+            $itens[] = $ic . nome_jogador($p);
         }
         $out[] = '<span>' . implode(', ', $itens) . '</span>';
     }
@@ -144,7 +144,7 @@ function texto_faltas(array $j): string
     foreach (['casa', 'fora'] as $lado) {
         $t1 = $f[$lado][1] ?? null;
         $t2 = $f[$lado][2] ?? null;
-        if ($t1 !== null || $t2 !== null) $tem = true;
+        if ((int)$t1 > 0 || (int)$t2 > 0) $tem = true;
         $so = max(0, (int)$t1 - 5) + max(0, (int)$t2 - 5);
         $lados[$lado] = '<b>' . (int)$t1 . '</b> + <b>' . (int)$t2 . '</b> = <b>' . ((int)$t1 + (int)$t2) . '</b>'
             . ($so ? ' <span class="so">' . $so . ' shootout' . ($so > 1 ? 's' : '') . '</span>' : '');

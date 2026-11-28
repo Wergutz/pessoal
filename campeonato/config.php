@@ -26,8 +26,9 @@ return [
         'bitcoin'   => ['nome' => 'Bitcoin',          'sigla' => 'BTC', 'cor1' => '#f2e600', 'cor2' => '#111111', 'escudo' => 'assets/escudos/bitcoin.png',   'senha' => 'bitcoin2026'],
     ],
 
-    // Elencos oficiais (escalações da Copa do Rei VIII). São importados uma única vez
-    // para as equipes que ainda não têm jogadores cadastrados.
+    // Elencos oficiais (escalações da Copa do Rei VIII), na ordem da lista.
+    // A posição na lista (1, 2, 3...) é o número da camisa.
+    // São importados uma única vez para as equipes que ainda não têm jogadores cadastrados.
     'elencos' => [
         'laranja' => [
             'Henrique Bernardes Felizzola',

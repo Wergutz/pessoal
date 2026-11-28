@@ -314,7 +314,7 @@ function db(): array
     static $db = null;
     if ($db === null) {
         $db = db_load();
-        if (empty($db['elencos_importados']) && !empty(cfg()['elencos'])) {
+        if ((empty($db['elencos_importados']) || empty($db['camisas_importadas'])) && !empty(cfg()['elencos'])) {
             importar_elencos();
             $db = db_load();
         }
@@ -323,18 +323,37 @@ function db(): array
     return $db;
 }
 
-/** Importa (uma vez) os elencos do config.php para equipes ainda sem jogadores. */
+/** Importa (uma vez) os elencos do config.php para equipes ainda sem jogadores, e as camisas. */
 function importar_elencos(): void
 {
     db_update(function (&$db) {
         if (!empty($db['elencos_importados'])) return;
         foreach (cfg()['elencos'] as $tid => $nomes) {
             if (!isset($db['times'][$tid]) || $db['times'][$tid]['jogadores']) continue;
-            foreach ($nomes as $nome) {
-                $db['times'][$tid]['jogadores'][] = ['id' => 'p' . ($db['seq']++), 'nome' => $nome, 'numero' => '', 'posicao' => ''];
+            foreach ($nomes as $i => $nome) {
+                $db['times'][$tid]['jogadores'][] = ['id' => 'p' . ($db['seq']++), 'nome' => $nome, 'numero' => (string)($i + 1), 'posicao' => ''];
             }
         }
         $db['elencos_importados'] = true;
+    });
+    // camisas: o número da lista oficial é o número da camisa.
+    // Preenche só jogadores (pelo nome) que ainda estão sem número.
+    db_update(function (&$db) {
+        if (!empty($db['camisas_importadas'])) return;
+        foreach (cfg()['elencos'] as $tid => $nomes) {
+            if (!isset($db['times'][$tid])) continue;
+            $usados = array_filter(array_column($db['times'][$tid]['jogadores'], 'numero'), fn($n) => $n !== '');
+            foreach ($db['times'][$tid]['jogadores'] as &$p) {
+                $i = array_search($p['nome'], $nomes, true);
+                $num = (string)($i + 1);
+                if ($i !== false && ($p['numero'] ?? '') === '' && !in_array($num, $usados, true)) {
+                    $p['numero'] = $num;
+                    $usados[] = $num;
+                }
+            }
+            unset($p);
+        }
+        $db['camisas_importadas'] = true;
     });
 }
 
@@ -448,6 +467,13 @@ function salvar_imagem(string $campo, string $prefixo): ?string
 function apagar_upload(string $caminho): void
 {
     if (str_starts_with($caminho, 'uploads/')) @unlink(UPLOAD_DIR . '/' . basename($caminho));
+}
+
+/** Nome do jogador com o número da camisa na frente, ex.: "10 · João Silva" (já escapado). */
+function nome_jogador(array $p): string
+{
+    $n = (string)($p['numero'] ?? '');
+    return ($n !== '' ? '<span class="num-camisa">' . e($n) . '</span> ' : '') . e($p['nome']);
 }
 
 function nome_time(array $db, ?string $tid, string $padrao = 'A definir'): string
