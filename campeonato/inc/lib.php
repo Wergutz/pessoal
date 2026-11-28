@@ -458,21 +458,23 @@ function artilharia(array $db): array
 }
 
 /** Goleiro escolhido no jogo anterior do time (ou o jogador com posição "Goleiro"). */
-function goleiro_sugerido(array $db, ?string $tid, string $ateJogo): string
+/** Goleiro padrão do time: o camisa 1 (regra da Copa do Rei); se não houver, quem tiver posição "Goleiro". */
+function goleiro_padrao(array $db, ?string $tid): string
 {
-    if ($tid === null) return '';
-    $sug = '';
-    foreach ($db['jogos'] as $j) {
-        if ($j['id'] === $ateJogo) break;
-        foreach (['casa', 'fora'] as $lado) {
-            if ($j[$lado] === $tid && !empty($j['goleiros'][$lado])) $sug = $j['goleiros'][$lado];
-        }
+    if ($tid === null || !isset($db['times'][$tid])) return '';
+    foreach ($db['times'][$tid]['jogadores'] as $p) {
+        if ((string)($p['numero'] ?? '') === '1') return $p['id'];
     }
-    if ($sug !== '') return $sug;
     foreach ($db['times'][$tid]['jogadores'] as $p) {
         if (mb_strtolower($p['posicao'] ?? '') === 'goleiro') return $p['id'];
     }
     return '';
+}
+
+/** Mantido por compatibilidade: o goleiro sugerido é sempre o padrão (camisa 1). */
+function goleiro_sugerido(array $db, ?string $tid, string $ateJogo): string
+{
+    return goleiro_padrao($db, $tid);
 }
 
 /**
@@ -491,6 +493,7 @@ function goleiros(array $db): array
         if (!$j['encerrado'] || $j['casa'] === null || $j['fora'] === null) continue;
         foreach (['casa' => 'gf', 'fora' => 'gc'] as $lado => $contra) {
             $pid = $j['goleiros'][$lado] ?? '';
+            if ($pid === '') $pid = goleiro_padrao($db, $j[$lado]); // sem goleiro marcado: camisa 1
             if ($pid === '' || !isset($info[$pid])) continue;
             $g[$pid] ??= ['id' => $pid, 'nome' => $info[$pid]['nome'], 'numero' => $info[$pid]['numero'] ?? '', 'time' => $info[$pid]['time'], 'J' => 0, 'GS' => 0, 'mata' => false];
             $g[$pid]['J']++;

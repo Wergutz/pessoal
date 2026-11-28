@@ -52,7 +52,8 @@ function bloco_time(array $db, array $j, string $lado): void
           <?php endfor; ?>
         </tbody>
       </table>
-      <div class="linha-campo goleiro-linha">🧤 Goleiro (nº e nome): <span></span></div>
+      <?php $gp = null; foreach ($t['jogadores'] ?? [] as $pp) if ($pp['id'] === goleiro_padrao($db, $tid)) $gp = $pp; ?>
+      <div class="linha-campo goleiro-linha">🧤 Goleiro: <?= $gp ? '<strong>' . e($gp['numero']) . ' · ' . e($gp['nome']) . '</strong> <span style="color:#666;font-size:9px">(se outro jogador for ao gol, anotar aqui: ________________)</span>' : '(nº e nome)' ?></div>
       <table class="faltas">
         <tr><th></th><th colspan="5" class="f-h">Faltas (1 X por falta)</th><th class="f-gap"></th><th colspan="5" class="f-h f-so-h">Shootout — 6ª falta em diante</th><th></th></tr>
         <?php foreach ([1, 2] as $tempo): ?>

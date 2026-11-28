@@ -200,7 +200,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         $j['goleiros'] = $goleiros;
                     }
                 });
-                $falta = $enc && $jogo['casa'] && count($goleiros) < 2;
+                $falta = $enc && $jogo['casa'] && ((empty($goleiros['casa']) && goleiro_padrao($dbv, $jogo['casa']) === '') || (empty($goleiros['fora']) && goleiro_padrao($dbv, $jogo['fora']) === ''));
                 $msg = 'Jogo ' . $id . ' salvo';
                 if ($enc) $msg .= ': resultado final ' . $gc . ' x ' . $gf . ' — já conta na classificação.';
                 elseif ($gc !== null) $msg .= ': placar parcial ' . $gc . ' x ' . $gf . ' (em andamento, ainda não conta na classificação).';
@@ -533,7 +533,7 @@ elseif ($aba === 'jogo' && $coord):
             </label>
           <?php endforeach; ?>
         </div>
-        <p class="muted pequeno">Já vem marcado o goleiro do jogo anterior do time; confira antes de salvar. Conta para o troféu de goleiro menos vazado.</p>
+        <p class="muted pequeno">O goleiro é sempre o <strong>camisa 1</strong> de cada time (já vem marcado). Só troque se outro jogador foi para o gol neste jogo. Conta para o troféu de goleiro menos vazado.</p>
 
         <h3>Gols e cartões</h3>
         <div class="grade-2">
