@@ -37,6 +37,8 @@ foreach ($db['jogos'] as $j) {
 $jogadores = $t['jogadores'];
 usort($jogadores, fn($a, $b) => (int)($a['numero'] ?: 999) <=> (int)($b['numero'] ?: 999)); // estável: sem número mantém a ordem
 
+$temPos = (bool)array_filter(array_column($jogadores, 'posicao'));
+
 topo($t['nome'], 'times');
 ?>
 <section class="hero-time" style="--c1:<?= e($t['cor1']) ?>;--c2:<?= e($t['cor2']) ?>">
@@ -60,13 +62,13 @@ topo($t['nome'], 'times');
       <p class="muted">Elenco ainda não cadastrado.</p>
     <?php else: ?>
       <table class="tabela compacta">
-        <thead><tr><th>Nº</th><th class="esq">Jogador</th><th class="esq">Posição</th><th>Gols</th><th title="Cartões amarelos"><i class="cartao cartao-a"></i></th><th title="Cartões vermelhos"><i class="cartao cartao-v"></i></th></tr></thead>
+        <thead><tr><th>Nº</th><th class="esq">Jogador</th><?php if ($temPos): ?><th class="esq">Posição</th><?php endif; ?><th>Gols</th><th title="Cartões amarelos"><i class="cartao cartao-a"></i></th><th title="Cartões vermelhos"><i class="cartao cartao-v"></i></th></tr></thead>
         <tbody>
         <?php foreach ($jogadores as $p): ?>
           <tr>
             <td><?php if (($p['numero'] ?? '') !== ''): ?><span class="camisa" style="background:<?= e($t['cor1']) ?>;color:<?= e($t['cor2']) ?>"><?= e($p['numero']) ?></span><?php endif; ?></td>
             <td class="esq"><?= e($p['nome']) ?></td>
-            <td class="esq muted"><?= e($p['posicao'] ?? '') ?></td>
+            <?php if ($temPos): ?><td class="esq muted"><?= e($p['posicao'] ?? '') ?></td><?php endif; ?>
             <td><?= $gols[$p['id']] ?? 0 ?></td>
             <td><?= $ca[$p['id']] ?? 0 ?></td>
             <td><?= $cv[$p['id']] ?? 0 ?></td>
